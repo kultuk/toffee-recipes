@@ -14,7 +14,6 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
   <header>
     <h1>המתכונים של טופי</h1>
     <p>{recipes.length} מתכונים מהמטבח</p>
-    <button type="button" id="share">שיתוף</button>
   </header>
   <div class="filters">
     <input id="search" type="search" placeholder="חיפוש מתכון או מצרך" aria-label="חיפוש מתכון או מצרך" autocomplete="off" />
@@ -42,15 +41,6 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
     ))}
   </ul>
   <script>
-    const share = document.querySelector<HTMLButtonElement>('#share')!;
-    share.addEventListener('click', async () => {
-      const data = { title: document.title, url: location.origin + location.pathname };
-      if (navigator.share) await navigator.share(data).catch(() => {});
-      else {
-        try { await navigator.clipboard.writeText(data.url); share.textContent = 'הקישור הועתק'; }
-        catch { prompt('הקישור לאתר:', data.url); }
-      }
-    });
     const search = document.querySelector<HTMLInputElement>('#search')!;
     const chips = [...document.querySelectorAll<HTMLButtonElement>('[data-tag]')];
     const cards = [...document.querySelectorAll<HTMLElement>('[data-search]')];
@@ -84,7 +74,6 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
   header { text-align: center; padding: 1.5rem 0 1rem; }
   h1 { font-size: 3.5rem; margin: 0; }
   header p { margin: .25rem 0 0; color: #7a6a5c; }
-  header button { font: inherit; margin-top: .5rem; padding: .3rem 1.1rem; border: 1px solid #d9c8ae; border-radius: 999px; background: #fff; color: #6b2f14; cursor: pointer; }
   .filters { display: grid; gap: .75rem; justify-items: center; }
   input { width: 100%; max-width: 28rem; box-sizing: border-box; font: inherit; padding: .65rem 1rem; border: 1px solid #d9c8ae; border-radius: 999px; background: #fff; }
   .chips { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }

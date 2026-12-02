@@ -23,8 +23,8 @@ see `src/lib/scale.ts`. The page dropdown offers 0.5, 1, 2, 3, 4, 5.
 A scalable amount may carry `vegan: {...}` (same fields). If any does, the recipe page shows a toggle.
 
 ## Share
-Recipe pages share a PNG drawn by `src/lib/share.ts` (title, table with the current amounts, and the page address),
-falling back to a download. The main page shares its link.
+Recipe pages have icon buttons for print and share. Share sends a PNG drawn by `src/lib/share.ts` (title, table with the current amounts, and the page address),
+falling back to a download.
 
 ## Search and tags
 Each recipe YAML has `tags`. The main page filters by one tag (`?tag=`) and by typed words
