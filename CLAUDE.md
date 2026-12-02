@@ -33,7 +33,7 @@ matched against title, tags and ingredients.
 
 ## Cooking mode
 Script in `src/pages/recipes/[id].astro`: highlights one step and its ingredients, shows it in a
-bottom bar, scrolls the table to the top of the screen, and requests a screen wake lock.
+bottom bar, scrolls the table toward the top of the screen (as far as the page allows), and requests a screen wake lock.
 
 ## Photos
 Put a photo in `src/images/` and add `image: ../../images/<file>.jpg` to the recipe YAML.
