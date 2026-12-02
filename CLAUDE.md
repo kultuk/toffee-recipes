@@ -16,7 +16,8 @@ Static recipe site (Astro), Hebrew and right-to-left. No backend. Only the owner
 - `.github/workflows/deploy.yml`: deploys to GitHub Pages on push to `main`.
 
 ## Amounts
-An ingredient or step is a plain string (never scales) or `{qty, many, one?, half?, quarter?}`;
+An ingredient or step is a plain string (never scales) or `{qty, many, one?, half?, quarter?, at?}`
+(`at` maps a page factor to fixed text, e.g. `0.5: 6 כפות חלב`);
 see `src/lib/scale.ts`. The page dropdown offers 0.5, 1, 2, 3, 4, 5.
 
 ## Vegan version
@@ -32,7 +33,7 @@ matched against title, tags and ingredients.
 
 ## Cooking mode
 Script in `src/pages/recipes/[id].astro`: highlights one step and its ingredients, shows it in a
-bottom bar, and requests a screen wake lock.
+bottom bar, scrolls the table to the top of the screen, and requests a screen wake lock.
 
 ## Photos
 Put a photo in `src/images/` and add `image: ../../images/<file>.jpg` to the recipe YAML.

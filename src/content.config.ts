@@ -8,6 +8,7 @@ const fields = {
   one: z.string().optional(),
   half: z.string().optional(),
   quarter: z.string().optional(),
+  at: z.record(z.string(), z.string()).optional(),
 };
 const amount = z.union([
   z.string(),

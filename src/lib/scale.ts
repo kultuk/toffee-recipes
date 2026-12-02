@@ -6,6 +6,7 @@ export type Amount =
       one?: string; // used when the result is exactly 1
       half?: string; // used when the result is exactly 0.5
       quarter?: string; // used when the result is exactly 0.25
+      at?: Record<string, string>; // fixed text for a page factor, e.g. {0.5: '6 כפות חלב'}
       vegan?: Amount; // replaces this one in the vegan version
     };
 
@@ -19,6 +20,8 @@ function num(v: number): string {
 
 export function scale(a: Amount, factor: number): string {
   if (typeof a === 'string') return a;
+  const fixed = a.at?.[String(factor)];
+  if (fixed) return fixed;
   const values = [a.qty].flat().map((q) => q * factor);
   if (values.length === 1) {
     const special = values[0] === 1 ? a.one : values[0] === 0.5 ? a.half : values[0] === 0.25 ? a.quarter : undefined;

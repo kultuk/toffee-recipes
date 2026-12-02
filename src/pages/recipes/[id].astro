@@ -107,6 +107,7 @@ const jsonLd = JSON.stringify({
       document.body.classList.toggle('cooking', on);
       bar.hidden = !on;
       show(on ? 0 : -1);
+      if (on) $('.scroll').scrollIntoView({ block: 'start', behavior: 'smooth' });
       if (on) keepAwake(); else lock?.release();
     });
     $('#prev').addEventListener('click', () => show(current - 1));
@@ -135,6 +136,8 @@ const jsonLd = JSON.stringify({
   .hint { font-size: .85rem; color: #7a6a5c; margin-bottom: .25rem; }
   #bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; margin-top: .75rem; background: #6b2f14; color: #fff; border-radius: 14px; }
   #bar[hidden] { display: none; }
+  /* Room to scroll the table to the top of the screen in cooking mode */
+  body.cooking main { padding-bottom: 100vh; }
   #bar p { font-weight: 700; flex-basis: 100%; margin: 0; font-size: 1.15rem; }
   #bar button { flex: 1; }
   .tags { display: flex; flex-wrap: wrap; gap: .4rem; }
