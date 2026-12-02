@@ -1,0 +1,21 @@
+---
+import '@fontsource/amatic-sc/700.css';
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+  </head>
+  <body><main><slot /></main></body>
+</html>
+<style is:global>
+  body { margin: 0; font-family: system-ui, Arial, sans-serif; line-height: 1.5; color: #222; background: #fbf6ee; }
+  h1, h2 { font-family: 'Amatic SC', David, serif; font-weight: 700; line-height: 1.2; }
+  h1 { font-size: 3rem; color: #6b2f14; }
+  @media print { html, body { background: #fff; } h1 { color: #222; } }
+  main { max-width: 70rem; margin: 0 auto; padding: 1rem; }
+  a { color: #8a4b08; }
+</style>

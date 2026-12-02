@@ -1,0 +1,148 @@
+---
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import { scale } from '../../lib/scale';
+import RecipeTable from '../../components/RecipeTable.astro';
+export async function getStaticPaths() {
+  return (await getCollection('recipes')).map((r) => ({ params: { id: r.id }, props: { r } }));
+}
+const { r } = Astro.props;
+const { title, steps, image, tags } = r.data;
+const hasVegan = steps.some((s) => [s.do, ...s.add].some((a) => typeof a !== 'string' && a.vegan));
+const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'Recipe', name: title, inLanguage: 'he',
+  recipeIngredient: steps.flatMap((s) => s.add.map((a) => scale(a, 1))),
+  recipeInstructions: steps.map((s) => ({ '@type': 'HowToStep', text: scale(s.do, 1) })),
+}).replace(/</g, '\\u003c');
+---
+<Base title={`${title} | המתכונים של טופי`}>
+  <p class="no-print"><a href={import.meta.env.BASE_URL}>המתכונים של טופי</a></p>
+  {image && <Image class="hero no-print" src={image} alt={title} width={1280} height={840} loading="eager" />}
+  <h1>{title}</h1>
+  <p class="tags no-print">{tags.map((t) => <a href={`${home}?tag=${encodeURIComponent(t)}`}>{t}</a>)}</p>
+  <p class="tools">
+    <button type="button" id="cook" class="no-print" aria-pressed="false">מצב בישול</button>
+    {hasVegan && <button type="button" id="vegan" class="no-print" aria-pressed="false">לטבען את המתכון</button>}
+    <label class="no-print">הכפלת כמויות:
+      <select id="factor" autocomplete="off">
+        {[0.5, 1, 2, 3, 4, 5].map((n) => <option value={n} selected={n === 1}>×{n}</option>)}
+      </select>
+    </label>
+  </p>
+  <p class="hint no-print" hidden>אפשר לגלול את הטבלה לצדדים</p>
+  <RecipeTable steps={steps} />
+  <div id="bar" class="no-print" hidden>
+    <p aria-live="polite"><strong id="bar-title"></strong> <span id="bar-text"></span></p>
+    <button type="button" id="prev">הקודם</button>
+    <button type="button" id="next">הבא</button>
+  </div>
+  <p class="no-print"><button type="button" onclick="window.print()">הדפסה</button>
+    <button type="button" id="share">שיתוף</button></p>
+  <script type="application/ld+json" set:html={jsonLd} />
+  <script>
+    import { scale } from '../../lib/scale';
+    import { shareRecipe } from '../../lib/share';
+    document.querySelector('#share')!.addEventListener('click', shareRecipe);
+    const select = document.querySelector<HTMLSelectElement>('#factor')!;
+    const veganButton = document.querySelector<HTMLButtonElement>('#vegan');
+    function update() {
+      const factor = Number(select.value);
+      const vegan = veganButton?.getAttribute('aria-pressed') === 'true';
+      document.querySelectorAll<HTMLElement>('[data-amount]').forEach((el) => {
+        const amount = JSON.parse(el.dataset.amount!);
+        el.textContent = scale((vegan && amount.vegan) || amount, factor);
+      });
+      if (current >= 0) show(current);
+    }
+    select.addEventListener('change', update);
+    veganButton?.addEventListener('click', () => {
+      veganButton.setAttribute('aria-pressed', String(veganButton.getAttribute('aria-pressed') !== 'true'));
+      update();
+    });
+
+    // Cooking mode: highlight one step and its ingredients, keep the screen on
+    const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+    const all = (s: string) => document.querySelectorAll<HTMLElement>(s);
+    const cook = $<HTMLButtonElement>('#cook');
+    const bar = $('#bar');
+    const steps = all('[data-step]');
+    let current = -1;
+    let lock: WakeLockSentinel | undefined;
+
+    function show(i: number) {
+      current = i;
+      steps.forEach((el) => el.classList.toggle('active', Number(el.dataset.step) === i));
+      all('[data-head]').forEach((el) => el.classList.toggle('active', Number(el.dataset.head) === i));
+      all('[data-from]').forEach((el) => {
+        const from = Number(el.dataset.from);
+        el.classList.toggle('added', from === i);
+        el.classList.toggle('earlier', i >= 0 && from < i);
+      });
+      if (i < 0) return;
+      const added = [...all(`[data-from="${i}"]`)].map((el) => el.textContent);
+      $('#bar-title').textContent = `שלב ${i + 1} מתוך ${steps.length}:`;
+      $('#bar-text').textContent = steps[i].textContent + (added.length ? ` (${added.join(', ')})` : '');
+      $<HTMLButtonElement>('#prev').disabled = i === 0;
+      $<HTMLButtonElement>('#next').disabled = i === steps.length - 1;
+      steps[i].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    }
+
+    async function keepAwake() {
+      try { lock = await navigator.wakeLock?.request('screen'); } catch { /* not allowed or unsupported */ }
+      if (current < 0) lock?.release();
+    }
+
+    cook.addEventListener('click', () => {
+      const on = current < 0;
+      cook.setAttribute('aria-pressed', String(on));
+      cook.textContent = on ? 'סיום בישול' : 'מצב בישול';
+      document.body.classList.toggle('cooking', on);
+      bar.hidden = !on;
+      show(on ? 0 : -1);
+      if (on) keepAwake(); else lock?.release();
+    });
+    $('#prev').addEventListener('click', () => show(current - 1));
+    $('#next').addEventListener('click', () => show(current + 1));
+    steps.forEach((el) => el.addEventListener('click', () => { if (current >= 0) show(Number(el.dataset.step)); }));
+    document.addEventListener('visibilitychange', () => {
+      if (current >= 0 && document.visibilityState === 'visible') keepAwake();
+    });
+
+    const scroller = $('.scroll');
+    const hint = $('.hint');
+    const checkWidth = () => { hint.hidden = scroller.scrollWidth <= scroller.clientWidth; };
+    addEventListener('resize', checkWidth);
+    checkWidth();
+  </script>
+</Base>
+
+<style is:global>
+  .export { position: fixed; top: 0; left: 0; width: 1100px; visibility: hidden; }
+  .export .scroll { overflow: visible; }
+  .export table { width: 100%; }
+  .export th, .export td { padding: 10px !important; font-size: 16px !important; min-width: 0 !important; }
+  .export .ing { position: static !important; width: 200px; max-width: none !important; }
+  .hero { display: block; width: 100%; max-width: 36rem; height: auto; aspect-ratio: 32 / 21; object-fit: cover; border-radius: 14px; }
+  .tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+  .hint { font-size: .85rem; color: #7a6a5c; margin-bottom: .25rem; }
+  #bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; margin-top: .75rem; background: #6b2f14; color: #fff; border-radius: 14px; }
+  #bar[hidden] { display: none; }
+  #bar p { font-weight: 700; flex-basis: 100%; margin: 0; font-size: 1.15rem; }
+  #bar button { flex: 1; }
+  .tags { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .tags a { font-size: .85rem; padding: .15rem .75rem; border-radius: 999px; background: #f3e6d0; color: #6b2f14; text-decoration: none; }
+  .tools button[aria-pressed='true'] { background: #6b2f14; border-color: #6b2f14; color: #fff; }
+  select { font: inherit; padding: .25rem .5rem; }
+  button { font: inherit; padding: .5rem 1.25rem; cursor: pointer; }
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print {
+    .no-print, #bar { display: none !important; }
+    .step.active, thead th.active { background: #fff !important; }
+    thead th.active { background: #fff !important; font-weight: 700 !important; }
+    .ing.added, .ing.earlier { background: #fff !important; font-weight: 400 !important; }
+    main { max-width: none; padding: 0; }
+    h1 { margin: 0 0 4mm; }
+  }
+</style>

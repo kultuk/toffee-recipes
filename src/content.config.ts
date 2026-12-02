@@ -1,0 +1,28 @@
+import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { z } from 'astro/zod';
+
+const fields = {
+  qty: z.union([z.number(), z.array(z.number())]),
+  many: z.string(),
+  one: z.string().optional(),
+  half: z.string().optional(),
+  quarter: z.string().optional(),
+};
+const amount = z.union([
+  z.string(),
+  z.object({ ...fields, vegan: z.object(fields).optional() }),
+]);
+
+export const collections = {
+  recipes: defineCollection({
+    loader: glob({ pattern: '*.yaml', base: './src/data/recipes' }),
+    schema: ({ image }) => z.object({
+      image: image().optional(),
+      title: z.string(),
+      tags: z.array(z.string()).default([]),
+      order: z.number().default(100),
+      steps: z.array(z.object({ do: amount, add: z.array(amount).default([]) })),
+    }),
+  }),
+};

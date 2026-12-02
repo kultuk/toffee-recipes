@@ -1,0 +1,64 @@
+---
+import { scale, type Amount } from '../lib/scale';
+interface Props { steps: { do: Amount; add: Amount[] }[] }
+const data = (a: Amount) => (typeof a === 'string' ? undefined : JSON.stringify(a));
+const { steps } = Astro.props;
+const ingredients = steps.flatMap((s) => s.add);
+const total = ingredients.length;
+let count = 0;
+// Each step spans every ingredient added up to and including it
+const spans = steps.map((s) => (count += s.add.length));
+---
+<div class="scroll">
+  <table>
+    <thead>
+      <tr><th class="ing">מצרכים</th>{steps.map((_, i) => <th data-head={i}>שלב {i + 1}</th>)}</tr>
+    </thead>
+    <tbody>
+      {ingredients.map((name, row) => (
+        <tr>
+          <th class="ing" scope="row" data-amount={data(name)} data-from={spans.findIndex((n) => row < n)}>{scale(name, 1)}</th>
+          {steps.map((s, i) => (
+            <>
+              {row === 0 && spans[i] > 0 && <td class="step" rowspan={spans[i]} data-step={i} data-amount={data(s.do)}>{scale(s.do, 1)}</td>}
+              {row >= spans[i] && <td class:list={["empty", { open: row >= (spans[i + 1] ?? total) }]} />}
+            </>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .scroll { overflow-x: auto; }
+  table { background: #fff; border-collapse: separate; border-spacing: 0; border-top: 1px solid #bbb; border-right: 1px solid #bbb; }
+  th, td { border-bottom: 1px solid #bbb; border-left: 1px solid #bbb; padding: .6rem; vertical-align: middle; }
+  td { min-width: 6.5rem; text-align: center; }
+  .empty { border-bottom-color: #e6e6e6; }
+  /* No vertical line between two empty cells; keep the edge next to a step */
+  .empty.open { border-left: 0; }
+  .step { background: #f7efe2; font-weight: 700; }
+  .ing { position: sticky; right: 0; background: #fff; text-align: right; font-weight: 400; min-width: 8rem; max-width: 10rem; z-index: 1; }
+  thead th { font-weight: 700; }
+  :global(.cooking) .step { cursor: pointer; }
+  .step.active { background: #f3c969; font-weight: 700; }
+  thead th.active { background: #f3c969; }
+  .ing.added { background: #fbe7b5; font-weight: 700; }
+  .ing.earlier { background: #fdf6e3; }
+  @media screen and (max-width: 36rem) {
+    th, td { padding: .45rem; font-size: .9rem; }
+    td { min-width: 5.5rem; }
+    .ing { min-width: 6.5rem; max-width: 7.5rem; }
+  }
+
+  @media print {
+    table, th, td, .step { background: #fff !important; }
+    .scroll { overflow: visible; }
+    table { width: 100%; font-size: 9.5pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    th, td { padding: 1.5mm; }
+    td { min-width: 0; }
+    .ing { position: static; min-width: 28mm; }
+    tr { break-inside: avoid; }
+  }
+</style>

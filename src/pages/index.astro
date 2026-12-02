@@ -1,0 +1,103 @@
+---
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import { scale } from '../lib/scale';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const recipes = (await getCollection('recipes')).sort((a, b) => a.data.order - b.data.order);
+const tags = [...new Set(recipes.flatMap((r) => r.data.tags))].sort((a, b) => a.localeCompare(b, 'he'));
+const searchText = (r: (typeof recipes)[number]) =>
+  [r.data.title, ...r.data.tags, ...r.data.steps.flatMap((s) => s.add.map((a) => scale(a, 1)))].join(' ').replace(/[\u2066\u2069]/g, '');
+const colors = ['#e9b44c', '#c8794a', '#a8493a'];
+---
+<Base title="המתכונים של טופי">
+  <header>
+    <h1>המתכונים של טופי</h1>
+    <p>{recipes.length} מתכונים מהמטבח</p>
+    <button type="button" id="share">שיתוף</button>
+  </header>
+  <div class="filters">
+    <input id="search" type="search" placeholder="חיפוש מתכון או מצרך" aria-label="חיפוש מתכון או מצרך" autocomplete="off" />
+    <div class="chips">
+      {tags.map((t) => <button type="button" data-tag={t} aria-pressed="false">{t}</button>)}
+    </div>
+  </div>
+  <p id="empty" role="status" hidden>לא נמצאו מתכונים</p>
+  <ul>
+    {recipes.map((r, i) => (
+      <li data-search={searchText(r)} data-tags={JSON.stringify(r.data.tags)}>
+        <a href={`${base}recipes/${r.id}/`}>
+          {r.data.image ? (
+            <Image class="photo" src={r.data.image} alt="" width={640} height={420} fit="cover" />
+          ) : (
+            <div class="photo" style={`background:${colors[i % colors.length]}`} aria-hidden="true">{r.data.title[0]}</div>
+          )}
+          <div class="text">
+            <h2>{r.data.title}</h2>
+            <p>{r.data.steps.reduce((n, s) => n + s.add.length, 0)} מצרכים · {r.data.steps.length} שלבים</p>
+            <p class="tags">{r.data.tags.map((t) => <span>{t}</span>)}</p>
+          </div>
+        </a>
+      </li>
+    ))}
+  </ul>
+  <script>
+    const share = document.querySelector<HTMLButtonElement>('#share')!;
+    share.addEventListener('click', async () => {
+      const data = { title: document.title, url: location.origin + location.pathname };
+      if (navigator.share) await navigator.share(data).catch(() => {});
+      else {
+        try { await navigator.clipboard.writeText(data.url); share.textContent = 'הקישור הועתק'; }
+        catch { prompt('הקישור לאתר:', data.url); }
+      }
+    });
+    const search = document.querySelector<HTMLInputElement>('#search')!;
+    const chips = [...document.querySelectorAll<HTMLButtonElement>('[data-tag]')];
+    const cards = [...document.querySelectorAll<HTMLElement>('[data-search]')];
+    const empty = document.querySelector<HTMLElement>('#empty')!;
+    let tag = new URLSearchParams(location.search).get('tag') ?? '';
+    if (!chips.some((c) => c.dataset.tag === tag)) tag = '';
+
+    // A card shows when it has the chosen tag and contains every typed word
+    function filter() {
+      const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+      cards.forEach((card) => {
+        const text = card.dataset.search!.toLowerCase();
+        const tags: string[] = JSON.parse(card.dataset.tags!);
+        card.hidden = !((!tag || tags.includes(tag)) && words.every((w) => text.includes(w)));
+      });
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.tag === tag)));
+      empty.hidden = cards.some((c) => !c.hidden);
+    }
+
+    search.addEventListener('input', filter);
+    chips.forEach((c) => c.addEventListener('click', () => {
+      tag = tag === c.dataset.tag ? '' : c.dataset.tag!;
+      history.replaceState(null, '', tag ? `?tag=${encodeURIComponent(tag)}` : location.pathname);
+      filter();
+    }));
+    filter();
+  </script>
+</Base>
+
+<style>
+  header { text-align: center; padding: 1.5rem 0 1rem; }
+  h1 { font-size: 3.5rem; margin: 0; }
+  header p { margin: .25rem 0 0; color: #7a6a5c; }
+  header button { font: inherit; margin-top: .5rem; padding: .3rem 1.1rem; border: 1px solid #d9c8ae; border-radius: 999px; background: #fff; color: #6b2f14; cursor: pointer; }
+  .filters { display: grid; gap: .75rem; justify-items: center; }
+  input { width: 100%; max-width: 28rem; box-sizing: border-box; font: inherit; padding: .65rem 1rem; border: 1px solid #d9c8ae; border-radius: 999px; background: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+  .chips button { font: inherit; font-size: .9rem; padding: .3rem .9rem; border: 1px solid #d9c8ae; border-radius: 999px; background: #fff; color: #6b2f14; cursor: pointer; }
+  .chips button[aria-pressed='true'] { background: #6b2f14; border-color: #6b2f14; color: #fff; }
+  #empty { text-align: center; color: #7a6a5c; }
+  .text .tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+  .tags span { font-size: .8rem; padding: .1rem .6rem; border-radius: 999px; background: #f7efe2; color: #6b2f14; }
+  ul { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+  a { display: block; height: 100%; background: #fff; border: 1px solid #eadfce; border-radius: 14px; overflow: hidden; text-decoration: none; color: inherit; transition: transform .15s, box-shadow .15s; }
+  a:hover, a:focus-visible { transform: translateY(-3px); box-shadow: 0 8px 20px rgb(107 47 20 / .15); }
+  .photo { display: flex; align-items: center; justify-content: center; width: 100%; height: auto; aspect-ratio: 32 / 21; object-fit: cover; font: 700 6rem 'Amatic SC', David, serif; color: rgb(255 255 255 / .9); }
+  .text { padding: .75rem 1rem 1rem; }
+  h2 { margin: 0; font-size: 2rem; }
+  .text p { margin: .25rem 0 0; font-size: .9rem; color: #7a6a5c; }
+</style>

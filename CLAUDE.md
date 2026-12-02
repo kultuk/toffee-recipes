@@ -1,0 +1,44 @@
+# המתכונים של טופי
+
+Static recipe site (Astro), Hebrew and right-to-left. No backend. Only the owner publishes recipes.
+
+## Commands
+- `npm install`
+- `npm run dev`
+- `npm run build` (output in `dist/`)
+
+## Layout
+- `src/data/recipes/*.yaml`: one recipe per file (`title`, `order`, `steps[]` with `do` and optional `add`)
+- `src/components/RecipeTable.astro`: tabular layout. One instruction per column; each step cell spans
+  every ingredient added so far, with one light-bordered empty cell
+  per remaining row below.
+- `astro.config.mjs`: `site` and `base` come from `GITHUB_REPOSITORY`. Prefix internal links with `import.meta.env.BASE_URL`.
+- `.github/workflows/deploy.yml`: deploys to GitHub Pages on push to `main`.
+
+## Amounts
+An ingredient or step is a plain string (never scales) or `{qty, many, one?, half?, quarter?}`;
+see `src/lib/scale.ts`. The page dropdown offers 0.5, 1, 2, 3, 4, 5.
+
+## Vegan version
+A scalable amount may carry `vegan: {...}` (same fields). If any does, the recipe page shows a toggle.
+
+## Share
+Recipe pages share a PNG drawn by `src/lib/share.ts` (title, table with the current amounts, and the page address),
+falling back to a download. The main page shares its link.
+
+## Search and tags
+Each recipe YAML has `tags`. The main page filters by one tag (`?tag=`) and by typed words
+matched against title, tags and ingredients.
+
+## Cooking mode
+Script in `src/pages/recipes/[id].astro`: highlights one step and its ingredients, shows it in a
+bottom bar, and requests a screen wake lock.
+
+## Photos
+Put a photo in `src/images/` and add `image: ../../images/<file>.jpg` to the recipe YAML.
+Cards without a photo show a colored placeholder.
+
+## Source and status
+- The 3 recipes were copied from the owner's Google Sheet "מתכונים"; there is no automatic sync.
+- Checked at phone width in headless Chromium only, not on a real device.
+- Deployment to GitHub Pages has not been run yet.
