@@ -41,4 +41,4 @@ Cards without a photo show a colored placeholder.
 ## Source and status
 - The 3 recipes were copied from the owner's Google Sheet "מתכונים"; there is no automatic sync.
 - Checked at phone width in headless Chromium only, not on a real device.
-- Deployment to GitHub Pages has not been run yet.
+- Deployed to GitHub Pages: repo kultuk/toffee-recipes, site https://kultuk.github.io/toffee-recipes/
