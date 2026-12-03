@@ -11,7 +11,7 @@ Static recipe site (Astro), Hebrew and right-to-left. No backend. Only the owner
 - `src/data/recipes/*.yaml`: one recipe per file (`title`, `added` date, `order`, `steps[]` with `do` and optional `add`). The main page lists newest `added` first (`order` breaks ties) and shows the date on each card.
 - `src/components/RecipeTable.astro`: tabular layout. One instruction per column; each step cell spans
   every ingredient added so far, with one light-bordered empty cell
-  per remaining row below.
+  per remaining row below. With a mouse the table drags sideways and shows a scrollbar that is always visible.
 - `astro.config.mjs`: `site` and `base` come from `GITHUB_REPOSITORY`. Prefix internal links with `import.meta.env.BASE_URL`.
 - `.github/workflows/deploy.yml`: deploys to GitHub Pages on push to `main`.
 
