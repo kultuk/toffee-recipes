@@ -4,7 +4,7 @@ import { Image } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import { scale } from '../../lib/scale';
 import RecipeTable from '../../components/RecipeTable.astro';
-import logo from '../../images/logo.png';
+import SiteHeader from '../../components/SiteHeader.astro';
 export async function getStaticPaths() {
   return (await getCollection('recipes')).map((r) => ({ params: { id: r.id }, props: { r } }));
 }
@@ -19,10 +19,10 @@ const jsonLd = JSON.stringify({
 }).replace(/</g, '\\u003c');
 ---
 <Base title={`${title} | המתכונים של טופי`}>
-  <p class="no-print"><a class="home" href={import.meta.env.BASE_URL}><Image src={logo} alt="" width={96} loading="eager" />המתכונים של טופי</a></p>
-  {image && <div class="hero ink no-print"><Image src={image} alt={title} width={1280} height={840} loading="eager" /></div>}
+  <SiteHeader link />
   <h1>{title}</h1>
   <p class="tags no-print">{tags.map((t) => <a href={`${home}?tag=${encodeURIComponent(t)}`}>{t}</a>)}</p>
+  {image && <div class="hero ink no-print"><Image src={image} alt={title} width={1280} height={840} loading="eager" /></div>}
   <p class="tools">
     <button type="button" id="cook" class="ink no-print" aria-pressed="false">מצב בישול</button>
     {hasVegan && <button type="button" id="vegan" class="ink no-print" aria-pressed="false">לטבען את המתכון</button>}
@@ -132,11 +132,12 @@ const jsonLd = JSON.stringify({
   .export table { width: 100%; }
   .export th, .export td { padding: 10px !important; font-size: 16px !important; min-width: 0 !important; }
   .export .ing { position: static !important; width: 200px; max-width: none !important; }
-  .home { display: inline-flex; align-items: center; gap: .5rem; }
-  .home img { width: 2.5rem; height: auto; }
+  main > h1 { margin: .5rem 0 .25rem; text-align: center; }
+  main > .tags { margin-top: 0; justify-content: center; }
   .hero { width: 100%; max-width: 36rem; }
   .hero img { display: block; width: 100%; height: auto; aspect-ratio: 32 / 21; object-fit: cover; }
   .tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+  .tools label { margin-inline-start: auto; } /* quantity on the left */
   .hint { font-size: .85rem; color: #7a6a5c; margin-bottom: .25rem; }
   #bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; margin-top: .75rem; background: #6b2f14; color: #fff; }
   #bar[hidden] { display: none; }

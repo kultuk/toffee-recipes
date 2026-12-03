@@ -45,7 +45,9 @@ border bent by the SVG filter `#wobble` (feTurbulence + feDisplacementMap), so c
 The recipe table's frame is on `.frame`, outside the horizontal scroller, so it stays put when the table scrolls.
 
 ## Logo
-`src/images/logo.png` (transparent, margins trimmed): above the main page title and beside the home link on recipe pages.
+`src/images/logo.png` (transparent, margins trimmed) and the site name come from `src/components/SiteHeader.astro`,
+used on every page; on recipe pages both are one link to the main page. Recipe page order: header, centered title
+and tags, photo, controls (quantity on the left), table. Headings are black (`--ink`).
 `public/favicon.png` (64px) and `public/apple-touch-icon.png` (180px, cream background) are made from it.
 
 ## Photos
