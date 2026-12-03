@@ -18,7 +18,7 @@ const jsonLd = JSON.stringify({
   recipeInstructions: steps.map((s) => ({ '@type': 'HowToStep', text: scale(s.do, 1) })),
 }).replace(/</g, '\\u003c');
 ---
-<Base title={`${title} | המתכונים של טופי`}>
+<Base title={`${title} | המתכונים של טופי`} ogImage={`og/${r.id}.jpg`}>
   <SiteHeader link />
   <h1>{title}</h1>
   <p class="tags no-print">{tags.map((t) => <a href={`${home}?tag=${encodeURIComponent(t)}`}>{t}</a>)}</p>

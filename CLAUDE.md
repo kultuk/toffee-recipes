@@ -50,6 +50,13 @@ used on every page; on recipe pages both are one link to the main page. Recipe p
 and tags, photo, controls (quantity on the left), table. Headings are black (`--ink`).
 `public/favicon.png` (64px) and `public/apple-touch-icon.png` (180px, cream background) are made from it.
 
+## Link previews
+`src/lib/og.ts` draws og:image files at build time (`src/pages/og/[id].jpg.ts`, `og/site.jpg`), 1200×630:
+the recipe photo with the logo bottom right and the recipe name on an ink-bordered label beside it; without a photo,
+the logo with the site name (and the recipe name) under it. Text is drawn with opentype.js from
+`src/fonts/Toffee-Regular.ttf`; Hebrew is reordered by hand, and paths are serialized by our own `pathData`
+(opentype.js's `toPathData` can emit NaN). Base.astro sets the og/twitter tags; URLs are absolute only in the GitHub build.
+
 ## Photos
 Put a photo in `src/images/` and add `image: ../../images/<file>.jpg` to the recipe YAML.
 Cards without a photo show a colored placeholder.
