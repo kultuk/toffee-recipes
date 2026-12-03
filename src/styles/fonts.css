@@ -1,0 +1,7 @@
+/* Toffee: the owner's handwriting (Hebrew, digits, punctuation; no English letters) */
+@font-face {
+  font-family: 'Toffee';
+  src: url('../fonts/Toffee-Regular.woff2') format('woff2');
+  font-weight: 100 900; /* one weight only: never fake a bold */
+  font-display: swap;
+}

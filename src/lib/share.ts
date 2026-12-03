@@ -34,7 +34,7 @@ function draw(): HTMLCanvasElement {
 
   ctx.fillStyle = '#222';
   ctx.textAlign = 'right';
-  ctx.font = "700 56px 'Amatic SC', serif";
+  ctx.font = "700 56px 'Toffee', 'Amatic SC', serif";
   ctx.fillText(document.querySelector('h1')!.textContent!, pad + box.width, pad + 36);
 
   const line = (x: number, y: number, w: number, h: number, color: string) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
@@ -71,7 +71,7 @@ function draw(): HTMLCanvasElement {
 
 export async function shareRecipe(): Promise<void> {
   const title = document.querySelector('h1')!.textContent!;
-  await document.fonts.load("700 56px 'Amatic SC'", title);
+  await document.fonts.load("700 56px 'Toffee', 'Amatic SC'", title);
   const blob = await new Promise<Blob>((ok, fail) => draw().toBlob((b) => (b ? ok(b) : fail()), 'image/png'));
   const file = new File([blob], `${title}.png`, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {

@@ -35,6 +35,10 @@ matched against title, tags and ingredients.
 Script in `src/pages/recipes/[id].astro`: highlights one step and its ingredients, shows it in a
 bottom bar, scrolls the table toward the top of the screen (as far as the page allows), and requests a screen wake lock.
 
+## Fonts
+Headings (and the share image title) use 'Toffee', the owner's handwriting font (`src/fonts/Toffee-Regular.woff2`,
+declared in `src/styles/fonts.css`). It has Hebrew, digits and punctuation only; other characters fall back to Amatic SC.
+
 ## Photos
 Put a photo in `src/images/` and add `image: ../../images/<file>.jpg` to the recipe YAML.
 Cards without a photo show a colored placeholder.
