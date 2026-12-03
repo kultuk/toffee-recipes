@@ -8,7 +8,7 @@ Static recipe site (Astro), Hebrew and right-to-left. No backend. Only the owner
 - `npm run build` (output in `dist/`)
 
 ## Layout
-- `src/data/recipes/*.yaml`: one recipe per file (`title`, `order`, `steps[]` with `do` and optional `add`)
+- `src/data/recipes/*.yaml`: one recipe per file (`title`, `added` date, `order`, `steps[]` with `do` and optional `add`). The main page lists newest `added` first (`order` breaks ties) and shows the date on each card.
 - `src/components/RecipeTable.astro`: tabular layout. One instruction per column; each step cell spans
   every ingredient added so far, with one light-bordered empty cell
   per remaining row below.

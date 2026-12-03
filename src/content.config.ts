@@ -23,6 +23,7 @@ export const collections = {
       title: z.string(),
       tags: z.array(z.string()).default([]),
       order: z.number().default(100),
+      added: z.coerce.date(),
       steps: z.array(z.object({ do: amount, add: z.array(amount).default([]) })),
     }),
   }),

@@ -5,7 +5,9 @@ import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import { scale } from '../lib/scale';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const recipes = (await getCollection('recipes')).sort((a, b) => a.data.order - b.data.order);
+// Newest first; recipes added the same day keep their `order`
+const recipes = (await getCollection('recipes')).sort((a, b) => b.data.added.getTime() - a.data.added.getTime() || a.data.order - b.data.order);
+const date = (d: Date) => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const tags = [...new Set(recipes.flatMap((r) => r.data.tags))].sort((a, b) => a.localeCompare(b, 'he'));
 const searchText = (r: (typeof recipes)[number]) =>
   [r.data.title, ...r.data.tags, ...r.data.steps.flatMap((s) => s.add.map((a) => scale(a, 1)))].join(' ').replace(/[\u2066\u2069]/g, '');
@@ -35,6 +37,7 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
             <h2>{r.data.title}</h2>
             <p>{r.data.steps.reduce((n, s) => n + s.add.length, 0)} מצרכים · {r.data.steps.length} שלבים</p>
             <p class="tags">{r.data.tags.map((t) => <span>{t}</span>)}</p>
+            <p class="added">נוסף ב-{date(r.data.added)}</p>
           </div>
         </a>
       </li>
@@ -88,4 +91,5 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
   .text { padding: .75rem 1rem 1rem; }
   h2 { margin: 0; font-size: 2rem; }
   .text p { margin: .25rem 0 0; font-size: .9rem; color: #7a6a5c; }
+  .text .added { margin-top: .5rem; font-size: .8rem; }
 </style>
