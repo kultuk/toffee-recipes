@@ -39,6 +39,11 @@ bottom bar, scrolls the table toward the top of the screen (as far as the page a
 Headings (and the share image title) use 'Toffee', the owner's handwriting font (`src/fonts/Toffee-Regular.woff2`,
 declared in `src/styles/fonts.css`). It has Hebrew, digits and punctuation only; other characters fall back to Amatic SC.
 
+## Ink borders
+Frames look like comic panels: add class `ink` (`src/layouts/Base.astro`). Its `::after` draws a thick black
+border bent by the SVG filter `#wobble` (feTurbulence + feDisplacementMap), so content inside is not distorted.
+The recipe table's frame is on `.frame`, outside the horizontal scroller, so it stays put when the table scrolls.
+
 ## Photos
 Put a photo in `src/images/` and add `image: ../../images/<file>.jpg` to the recipe YAML.
 Cards without a photo show a colored placeholder.

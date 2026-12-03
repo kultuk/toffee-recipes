@@ -9,6 +9,7 @@ let count = 0;
 // Each step spans every ingredient added up to and including it
 const spans = steps.map((s) => (count += s.add.length));
 ---
+<div class="frame ink">
 <div class="scroll">
   <table>
     <thead>
@@ -29,12 +30,16 @@ const spans = steps.map((s) => (count += s.add.length));
     </tbody>
   </table>
 </div>
+</div>
 
 <style>
+  .frame { width: fit-content; max-width: 100%; }
   .scroll { overflow-x: auto; }
-  table { background: #fff; border-collapse: separate; border-spacing: 0; border-top: 1px solid #bbb; border-right: 1px solid #bbb; }
+  table { background: #fff; border-collapse: separate; border-spacing: 0; }
   th, td { border-bottom: 1px solid #bbb; border-left: 1px solid #bbb; padding: .6rem; vertical-align: middle; }
   td { min-width: 6.5rem; text-align: center; }
+  /* The ink frame draws the table's outer edge */
+  tbody tr:last-child > * { border-bottom-color: transparent; }
   .empty { border-bottom-color: #e6e6e6; }
   /* No vertical line between two empty cells; keep the edge next to a step */
   .empty.open { border-left: 0; }

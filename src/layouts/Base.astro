@@ -10,7 +10,13 @@ const { title } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
   </head>
-  <body><main><slot /></main></body>
+  <body>
+    <!-- Wobble for the hand-drawn ink borders (see .ink) -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <filter id="wobble"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" /><feDisplacementMap in="SourceGraphic" scale="3" /></filter>
+    </svg>
+    <main><slot /></main>
+  </body>
 </html>
 <style is:global>
   body { margin: 0; font-family: system-ui, Arial, sans-serif; line-height: 1.5; color: #222; background: #fbf6ee; }
@@ -19,4 +25,9 @@ const { title } = Astro.props;
   @media print { html, body { background: #fff; } h1 { color: #222; } }
   main { max-width: 70rem; margin: 0 auto; padding: 1rem; }
   a { color: #8a4b08; }
+  /* Comic-panel border: thick black ink with a slight hand-drawn wobble, square corners */
+  :root { --ink: #1c1917; }
+  .ink { position: relative; }
+  .ink::after { content: ''; position: absolute; inset: 0; z-index: 2; border: var(--ink-width, 3px) solid var(--ink); filter: url(#wobble); pointer-events: none; }
+  button.ink { border: 0; border-radius: 0; background: #fff; color: var(--ink); --ink-width: 2.5px; }
 </style>

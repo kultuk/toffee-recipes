@@ -16,16 +16,16 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
     <p>{recipes.length} מתכונים מהמטבח</p>
   </header>
   <div class="filters">
-    <input id="search" type="search" placeholder="חיפוש מתכון או מצרך" aria-label="חיפוש מתכון או מצרך" autocomplete="off" />
+    <span class="search ink"><input id="search" type="search" placeholder="חיפוש מתכון או מצרך" aria-label="חיפוש מתכון או מצרך" autocomplete="off" /></span>
     <div class="chips">
-      {tags.map((t) => <button type="button" data-tag={t} aria-pressed="false">{t}</button>)}
+      {tags.map((t) => <button type="button" class="ink" data-tag={t} aria-pressed="false">{t}</button>)}
     </div>
   </div>
   <p id="empty" role="status" hidden>לא נמצאו מתכונים</p>
   <ul>
     {recipes.map((r, i) => (
       <li data-search={searchText(r)} data-tags={JSON.stringify(r.data.tags)}>
-        <a href={`${base}recipes/${r.id}/`}>
+        <a class="ink" href={`${base}recipes/${r.id}/`}>
           {r.data.image ? (
             <Image class="photo" src={r.data.image} alt="" width={640} height={420} fit="cover" />
           ) : (
@@ -75,16 +75,17 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
   h1 { font-size: 3.5rem; margin: 0; }
   header p { margin: .25rem 0 0; color: #7a6a5c; }
   .filters { display: grid; gap: .75rem; justify-items: center; }
-  input { width: 100%; max-width: 28rem; box-sizing: border-box; font: inherit; padding: .65rem 1rem; border: 1px solid #d9c8ae; border-radius: 999px; background: #fff; }
+  .search { display: block; width: 100%; max-width: 28rem; --ink-width: 2.5px; }
+  input { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: .65rem 1rem; border: 0; border-radius: 0; background: #fff; }
   .chips { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
-  .chips button { font: inherit; font-size: .9rem; padding: .3rem .9rem; border: 1px solid #d9c8ae; border-radius: 999px; background: #fff; color: #6b2f14; cursor: pointer; }
-  .chips button[aria-pressed='true'] { background: #6b2f14; border-color: #6b2f14; color: #fff; }
+  .chips button { font: inherit; font-size: .9rem; padding: .3rem .9rem; cursor: pointer; }
+  .chips button[aria-pressed='true'] { background: #6b2f14; color: #fff; }
   #empty { text-align: center; color: #7a6a5c; }
   .text .tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
   .tags span { font-size: .8rem; padding: .1rem .6rem; border-radius: 999px; background: #f7efe2; color: #6b2f14; }
   ul { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
-  a { display: block; height: 100%; background: #fff; border: 1px solid #eadfce; border-radius: 14px; overflow: hidden; text-decoration: none; color: inherit; transition: transform .15s, box-shadow .15s; }
-  a:hover, a:focus-visible { transform: translateY(-3px); box-shadow: 0 8px 20px rgb(107 47 20 / .15); }
+  a { display: block; height: 100%; background: #fff; overflow: hidden; text-decoration: none; color: inherit; transition: transform .15s; }
+  a:hover, a:focus-visible { transform: translateY(-3px); }
   .photo { display: flex; align-items: center; justify-content: center; width: 100%; height: auto; aspect-ratio: 32 / 21; object-fit: cover; font: 700 6rem 'Amatic SC', David, serif; color: rgb(255 255 255 / .9); }
   .text { padding: .75rem 1rem 1rem; }
   h2 { margin: 0; font-size: 2rem; }

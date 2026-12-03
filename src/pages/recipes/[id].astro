@@ -19,12 +19,12 @@ const jsonLd = JSON.stringify({
 ---
 <Base title={`${title} | המתכונים של טופי`}>
   <p class="no-print"><a href={import.meta.env.BASE_URL}>המתכונים של טופי</a></p>
-  {image && <Image class="hero no-print" src={image} alt={title} width={1280} height={840} loading="eager" />}
+  {image && <div class="hero ink no-print"><Image src={image} alt={title} width={1280} height={840} loading="eager" /></div>}
   <h1>{title}</h1>
   <p class="tags no-print">{tags.map((t) => <a href={`${home}?tag=${encodeURIComponent(t)}`}>{t}</a>)}</p>
   <p class="tools">
-    <button type="button" id="cook" class="no-print" aria-pressed="false">מצב בישול</button>
-    {hasVegan && <button type="button" id="vegan" class="no-print" aria-pressed="false">לטבען את המתכון</button>}
+    <button type="button" id="cook" class="ink no-print" aria-pressed="false">מצב בישול</button>
+    {hasVegan && <button type="button" id="vegan" class="ink no-print" aria-pressed="false">לטבען את המתכון</button>}
     <label class="no-print">הכפלת כמויות:
       <select id="factor" autocomplete="off">
         {[0.5, 1, 2, 3, 4, 5].map((n) => <option value={n} selected={n === 1}>×{n}</option>)}
@@ -33,16 +33,16 @@ const jsonLd = JSON.stringify({
   </p>
   <p class="hint no-print" hidden>אפשר לגלול את הטבלה לצדדים</p>
   <RecipeTable steps={steps} />
-  <div id="bar" class="no-print" hidden>
+  <div id="bar" class="ink no-print" hidden>
     <p aria-live="polite"><strong id="bar-title"></strong> <span id="bar-text"></span></p>
-    <button type="button" id="prev">הקודם</button>
-    <button type="button" id="next">הבא</button>
+    <button type="button" class="ink" id="prev">הקודם</button>
+    <button type="button" class="ink" id="next">הבא</button>
   </div>
   <p class="no-print actions">
-    <button type="button" class="icon" onclick="window.print()" aria-label="הדפסה" title="הדפסה">
+    <button type="button" class="icon ink" onclick="window.print()" aria-label="הדפסה" title="הדפסה">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
     </button>
-    <button type="button" class="icon" id="share" aria-label="שיתוף" title="שיתוף">
+    <button type="button" class="icon ink" id="share" aria-label="שיתוף" title="שיתוף">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
     </button>
   </p>
@@ -107,7 +107,7 @@ const jsonLd = JSON.stringify({
       document.body.classList.toggle('cooking', on);
       bar.hidden = !on;
       show(on ? 0 : -1);
-      if (on) $('.scroll').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (on) $('.frame').scrollIntoView({ block: 'start', behavior: 'smooth' });
       if (on) keepAwake(); else lock?.release();
     });
     $('#prev').addEventListener('click', () => show(current - 1));
@@ -131,20 +131,22 @@ const jsonLd = JSON.stringify({
   .export table { width: 100%; }
   .export th, .export td { padding: 10px !important; font-size: 16px !important; min-width: 0 !important; }
   .export .ing { position: static !important; width: 200px; max-width: none !important; }
-  .hero { display: block; width: 100%; max-width: 36rem; height: auto; aspect-ratio: 32 / 21; object-fit: cover; border-radius: 14px; }
+  .hero { width: 100%; max-width: 36rem; }
+  .hero img { display: block; width: 100%; height: auto; aspect-ratio: 32 / 21; object-fit: cover; }
   .tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
   .hint { font-size: .85rem; color: #7a6a5c; margin-bottom: .25rem; }
-  #bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; margin-top: .75rem; background: #6b2f14; color: #fff; border-radius: 14px; }
+  #bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; margin-top: .75rem; background: #6b2f14; color: #fff; }
   #bar[hidden] { display: none; }
   #bar p { font-weight: 700; flex-basis: 100%; margin: 0; font-size: 1.15rem; }
   #bar button { flex: 1; }
+  button:disabled { opacity: .45; cursor: default; }
   .tags { display: flex; flex-wrap: wrap; gap: .4rem; }
   .tags a { font-size: .85rem; padding: .15rem .75rem; border-radius: 999px; background: #f3e6d0; color: #6b2f14; text-decoration: none; }
-  .tools button[aria-pressed='true'] { background: #6b2f14; border-color: #6b2f14; color: #fff; }
-  select { font: inherit; padding: .25rem .5rem; }
+  .tools button[aria-pressed='true'] { background: #6b2f14; color: #fff; }
+  select { font: inherit; padding: .25rem .5rem; border: 2.5px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); }
   button { font: inherit; padding: .5rem 1.25rem; cursor: pointer; }
   .actions { display: flex; gap: .5rem; }
-  button.icon { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 999px; }
+  button.icon { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; }
   button.icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   @page { size: A4 landscape; margin: 10mm; }
   @media print {
