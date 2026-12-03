@@ -26,11 +26,10 @@ const jsonLd = JSON.stringify({
   <p class="tools">
     <button type="button" id="cook" class="ink no-print" aria-pressed="false">מצב בישול</button>
     {hasVegan && <button type="button" id="vegan" class="ink no-print" aria-pressed="false">לטבען את המתכון</button>}
-    <label class="no-print">הכפלת כמויות:
-      <select id="factor" autocomplete="off">
-        {[0.5, 1, 2, 3, 4, 5].map((n) => <option value={n} selected={n === 1}>×{n}</option>)}
-      </select>
-    </label>
+    <select id="factor" class="no-print" autocomplete="off" aria-label="הכפלת כמויות">
+      <option value="1" selected hidden>הכפלה</option>
+      {[0.5, 1, 2, 3, 4, 5].map((n) => <option value={n}>×{n}</option>)}
+    </select>
   </p>
   <p class="hint no-print" hidden>אפשר לגלול את הטבלה לצדדים</p>
   <RecipeTable steps={steps} />
@@ -137,7 +136,7 @@ const jsonLd = JSON.stringify({
   .hero { width: 100%; max-width: 36rem; }
   .hero img { display: block; width: 100%; height: auto; aspect-ratio: 32 / 21; object-fit: cover; }
   .tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
-  .tools label { margin-inline-start: auto; } /* quantity on the left */
+  .tools select { margin-inline-start: auto; } /* quantity on the left */
   .hint { font-size: .85rem; color: #7a6a5c; margin-bottom: .25rem; }
   #bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; margin-top: .75rem; background: #6b2f14; color: #fff; }
   #bar[hidden] { display: none; }
