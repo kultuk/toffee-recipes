@@ -5,7 +5,7 @@ import { Image } from 'astro:assets';
 import logo from '../images/logo.png';
 interface Props { link?: boolean }
 const { link = false } = Astro.props;
-const home = import.meta.env.BASE_URL;
+const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
 <header class:list={["site", { "no-print": link }]}>
   {link ? (
