@@ -62,6 +62,6 @@ Put a photo in `src/images/` and add `image: ../../images/<file>.jpg` to the rec
 Cards without a photo show a colored placeholder.
 
 ## Source and status
-- The 3 recipes were copied from the owner's Google Sheet "מתכונים"; there is no automatic sync.
+- The first 3 recipes were copied from the owner's Google Sheet "מתכונים" (no automatic sync); ג'בטות was sent in chat.
 - Checked at phone width in headless Chromium only, not on a real device.
 - Deployed to GitHub Pages: repo kultuk/toffee-recipes, site https://kultuk.github.io/toffee-recipes/
