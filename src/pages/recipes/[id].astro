@@ -4,6 +4,7 @@ import { Image } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import { scale } from '../../lib/scale';
 import RecipeTable from '../../components/RecipeTable.astro';
+import logo from '../../images/logo.png';
 export async function getStaticPaths() {
   return (await getCollection('recipes')).map((r) => ({ params: { id: r.id }, props: { r } }));
 }
@@ -18,7 +19,7 @@ const jsonLd = JSON.stringify({
 }).replace(/</g, '\\u003c');
 ---
 <Base title={`${title} | המתכונים של טופי`}>
-  <p class="no-print"><a href={import.meta.env.BASE_URL}>המתכונים של טופי</a></p>
+  <p class="no-print"><a class="home" href={import.meta.env.BASE_URL}><Image src={logo} alt="" width={96} loading="eager" />המתכונים של טופי</a></p>
   {image && <div class="hero ink no-print"><Image src={image} alt={title} width={1280} height={840} loading="eager" /></div>}
   <h1>{title}</h1>
   <p class="tags no-print">{tags.map((t) => <a href={`${home}?tag=${encodeURIComponent(t)}`}>{t}</a>)}</p>
@@ -131,6 +132,8 @@ const jsonLd = JSON.stringify({
   .export table { width: 100%; }
   .export th, .export td { padding: 10px !important; font-size: 16px !important; min-width: 0 !important; }
   .export .ing { position: static !important; width: 200px; max-width: none !important; }
+  .home { display: inline-flex; align-items: center; gap: .5rem; }
+  .home img { width: 2.5rem; height: auto; }
   .hero { width: 100%; max-width: 36rem; }
   .hero img { display: block; width: 100%; height: auto; aspect-ratio: 32 / 21; object-fit: cover; }
   .tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }

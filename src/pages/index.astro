@@ -1,4 +1,5 @@
 ---
+import logo from '../images/logo.png';
 import { getCollection } from 'astro:content';
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
@@ -12,6 +13,7 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
 ---
 <Base title="המתכונים של טופי">
   <header>
+    <Image class="logo" src={logo} alt="" width={240} loading="eager" />
     <h1>המתכונים של טופי</h1>
     <p>{recipes.length} מתכונים מהמטבח</p>
   </header>
@@ -72,6 +74,7 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
 
 <style>
   header { text-align: center; padding: 1.5rem 0 1rem; }
+  .logo { display: block; width: 7.5rem; height: auto; margin: 0 auto .25rem; }
   h1 { font-size: 3.5rem; margin: 0; }
   header p { margin: .25rem 0 0; color: #7a6a5c; }
   .filters { display: grid; gap: .75rem; justify-items: center; }
