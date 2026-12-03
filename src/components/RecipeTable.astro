@@ -38,6 +38,7 @@ const spans = steps.map((s) => (count += s.add.length));
     let startX = 0, startScroll = 0, dragging = false, moved = false;
     el.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse' || e.button !== 0 || el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault(); // stop text selection, which keeps Firefox from dragging
       dragging = true; moved = false; startX = e.clientX; startScroll = el.scrollLeft;
     });
     el.addEventListener('pointermove', (e) => {
@@ -65,6 +66,10 @@ const spans = steps.map((s) => (count += s.add.length));
     .scroll::-webkit-scrollbar { height: 12px; }
     .scroll::-webkit-scrollbar-track { background: #f1ebe1; }
     .scroll::-webkit-scrollbar-thumb { background: #a8998a; border: 3px solid #f1ebe1; border-radius: 6px; }
+  }
+  /* Firefox only: Chrome would drop the styles above if it saw these */
+  @supports (-moz-appearance: none) {
+    .scroll { scrollbar-width: auto; scrollbar-color: #a8998a #f1ebe1; }
   }
   table { background: #fff; border-collapse: separate; border-spacing: 0; }
   th, td { border-bottom: 1px solid #bbb; border-left: 1px solid #bbb; padding: .6rem; vertical-align: middle; }

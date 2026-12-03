@@ -31,7 +31,11 @@ const jsonLd = JSON.stringify({
       {[0.5, 1, 2, 3, 4, 5].map((n) => <option value={n}>×{n}</option>)}
     </select>
   </p>
-  <p class="hint no-print" hidden>אפשר לגלול את הטבלה לצדדים</p>
+  <div class="hint no-print" hidden>
+    <span>אפשר לגלול את הטבלה לצדדים</span>
+    <button type="button" class="arrow ink" id="back" aria-label="לשלבים הקודמים" title="לשלבים הקודמים">→</button>
+    <button type="button" class="arrow ink" id="fwd" aria-label="לשלבים הבאים" title="לשלבים הבאים">←</button>
+  </div>
   <RecipeTable steps={steps} />
   <div id="bar" class="ink no-print" hidden>
     <p aria-live="polite"><strong id="bar-title"></strong> <span id="bar-text"></span></p>
@@ -119,7 +123,19 @@ const jsonLd = JSON.stringify({
 
     const scroller = $('.scroll');
     const hint = $('.hint');
-    const checkWidth = () => { hint.hidden = scroller.scrollWidth <= scroller.clientWidth; };
+    // Buttons that scroll the table, for mice and browsers that hide the scrollbar.
+    // The table is right to left: later steps are at negative scrollLeft.
+    const back = $<HTMLButtonElement>('#back'), fwd = $<HTMLButtonElement>('#fwd');
+    const checkWidth = () => {
+      const max = scroller.scrollWidth - scroller.clientWidth;
+      hint.hidden = max <= 0;
+      back.disabled = Math.abs(scroller.scrollLeft) < 2;
+      fwd.disabled = Math.abs(scroller.scrollLeft) > max - 2;
+    };
+    const page = (dir: number) => scroller.scrollBy({ left: dir * scroller.clientWidth * 0.7, behavior: 'smooth' });
+    back.addEventListener('click', () => page(1));
+    fwd.addEventListener('click', () => page(-1));
+    scroller.addEventListener('scroll', checkWidth, { passive: true });
     addEventListener('resize', checkWidth);
     checkWidth();
   </script>
@@ -137,7 +153,10 @@ const jsonLd = JSON.stringify({
   .hero img { display: block; width: 100%; height: auto; aspect-ratio: 32 / 21; object-fit: cover; }
   .tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
   .tools select { margin-inline-start: auto; } /* quantity on the left */
-  .hint { font-size: .85rem; color: #7a6a5c; margin-bottom: .25rem; }
+  .hint { display: flex; align-items: center; gap: .5rem; font-size: .85rem; color: #7a6a5c; margin-bottom: .5rem; }
+  .hint[hidden] { display: none; }
+  .hint span { margin-inline-end: auto; }
+  .hint .arrow { font: 700 1.2rem/1 system-ui, sans-serif; width: 2.5rem; height: 2rem; cursor: pointer; }
   #bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; margin-top: .75rem; background: #6b2f14; color: #fff; }
   #bar[hidden] { display: none; }
   #bar p { font-weight: 700; flex-basis: 100%; margin: 0; font-size: 1.15rem; }
