@@ -39,8 +39,16 @@ const jsonLd = JSON.stringify({
   <RecipeTable steps={steps} />
   <div id="bar" class="ink no-print" hidden>
     <p aria-live="polite"><strong id="bar-title"></strong> <span id="bar-text"></span></p>
+    <ul id="bar-list"></ul>
     <button type="button" class="ink" id="prev">הקודם</button>
     <button type="button" class="ink" id="next">הבא</button>
+    <button type="button" class="ink icon" id="full" aria-label="מסך מלא" title="מסך מלא">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+  </div>
+  <div id="cards" class="no-print" role="dialog" aria-modal="true" aria-label={`${title}: מצב בישול`} hidden>
+    <div class="track"></div>
+    <button type="button" class="close ink" aria-label="סגירה" title="סגירה">✕</button>
   </div>
   <p class="no-print actions">
     <button type="button" class="icon ink" onclick="window.print()" aria-label="הדפסה" title="הדפסה">
@@ -54,6 +62,7 @@ const jsonLd = JSON.stringify({
   <script>
     import { scale } from '../../lib/scale';
     import { shareRecipe } from '../../lib/share';
+    import { timerElement } from '../../lib/timer';
     document.querySelector('#share')!.addEventListener('click', shareRecipe);
     const select = document.querySelector<HTMLSelectElement>('#factor')!;
     const veganButton = document.querySelector<HTMLButtonElement>('#vegan');
@@ -93,7 +102,8 @@ const jsonLd = JSON.stringify({
       if (i < 0) return;
       const added = [...all(`[data-from="${i}"]`)].map((el) => el.textContent);
       $('#bar-title').textContent = `שלב ${i + 1} מתוך ${steps.length}:`;
-      $('#bar-text').textContent = steps[i].textContent + (added.length ? ` (${added.join(', ')})` : '');
+      $('#bar-text').textContent = steps[i].textContent;
+      $('#bar-list').replaceChildren(...added.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
       $<HTMLButtonElement>('#prev').disabled = i === 0;
       $<HTMLButtonElement>('#next').disabled = i === steps.length - 1;
       steps[i].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
@@ -106,6 +116,7 @@ const jsonLd = JSON.stringify({
 
     cook.addEventListener('click', () => {
       const on = current < 0;
+      if (!on) closeCards();
       cook.setAttribute('aria-pressed', String(on));
       cook.textContent = on ? 'סיום בישול' : 'מצב בישול';
       document.body.classList.toggle('cooking', on);
@@ -117,6 +128,74 @@ const jsonLd = JSON.stringify({
     $('#prev').addEventListener('click', () => show(current - 1));
     $('#next').addEventListener('click', () => show(current + 1));
     steps.forEach((el) => el.addEventListener('click', () => { if (current >= 0) show(Number(el.dataset.step)); }));
+
+    // Full screen: one card per step (new ingredients, the instruction, "step x of n").
+    // Swipe, tap the card's sides or use the arrow keys; the next step is on the left.
+    const cards = $('#cards');
+    const track = cards.querySelector<HTMLElement>('.track')!;
+    let opening = false;
+    const ticked = new Set<string>(); // checked ingredients, kept while the page is open
+    const cardAt = () => Math.round(Math.abs(track.scrollLeft) / track.clientWidth);
+    const goTo = (i: number, smooth = true) => {
+      i = Math.max(0, Math.min(steps.length - 1, i));
+      track.scrollTo({ left: -i * track.clientWidth, behavior: smooth ? 'smooth' : 'instant' });
+    };
+    function openCards() {
+      track.replaceChildren(...[...steps].map((step, i) => {
+        const card = document.createElement('section');
+        card.className = 'card';
+        card.innerHTML = '<div class="panel ink"><ul class="new"></ul><p class="do"></p><p class="count"></p></div>';
+        const list = card.querySelector('ul')!;
+        all(`[data-from="${i}"]`).forEach((el, j) => {
+          const li = document.createElement('li');
+          li.innerHTML = '<label><input type="checkbox"> <span></span></label>';
+          const box = li.querySelector('input')!, key = `${i}-${j}`;
+          li.querySelector('span')!.textContent = el.textContent;
+          box.checked = ticked.has(key);
+          box.addEventListener('change', () => { if (box.checked) ticked.add(key); else ticked.delete(key); });
+          list.append(li);
+        });
+        card.querySelector('.do')!.textContent = step.textContent;
+        const timer = timerElement(i, step.textContent!);
+        if (timer) card.querySelector('.do')!.after(timer);
+        card.querySelector('.count')!.textContent = `שלב ${i + 1} מתוך ${steps.length}`;
+        return card;
+      }));
+      cards.hidden = false;
+      document.documentElement.classList.add('cards-open');
+      opening = true;
+      goTo(current, false);
+      requestAnimationFrame(() => { goTo(current, false); opening = false; });
+      cards.requestFullscreen?.().catch(() => {});
+      cards.focus();
+    }
+    function closeCards() {
+      if (cards.hidden) return;
+      cards.hidden = true;
+      document.documentElement.classList.remove('cards-open');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      show(current);
+    }
+    $('#full').addEventListener('click', openCards);
+    cards.querySelector('.close')!.addEventListener('click', closeCards);
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) closeCards(); });
+    track.addEventListener('scroll', () => { if (!opening && !cards.hidden) current = cardAt(); }, { passive: true });
+    track.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('.new, .timer')) return; // ticking an ingredient or using the timer
+      const x = e.clientX / track.clientWidth;
+      if (x < 0.3) goTo(cardAt() + 1);
+      else if (x > 0.7) goTo(cardAt() - 1);
+    });
+    cards.tabIndex = -1;
+    cards.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') goTo(cardAt() + 1);
+      else if (e.key === 'ArrowRight') goTo(cardAt() - 1);
+      else if (e.key === 'Escape') closeCards();
+      else return;
+      e.preventDefault();
+    });
+    addEventListener('resize', () => { if (!cards.hidden) goTo(current, false); });
+
     document.addEventListener('visibilitychange', () => {
       if (current >= 0 && document.visibilityState === 'visible') keepAwake();
     });
@@ -161,6 +240,33 @@ const jsonLd = JSON.stringify({
   #bar[hidden] { display: none; }
   #bar p { font-weight: 700; flex-basis: 100%; margin: 0; font-size: 1.15rem; }
   #bar button { flex: 1; }
+  #bar button.icon { flex: none; width: 2.6rem; height: auto; color: var(--ink); }
+  #cards { position: fixed; inset: 0; z-index: 10; background: #fbf6ee; outline: none; }
+  #cards[hidden] { display: none; }
+  .cards-open, .cards-open body { overflow: hidden; }
+  #cards .track { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+  #cards .track::-webkit-scrollbar { display: none; }
+  #cards .card { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; box-sizing: border-box; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); cursor: pointer; user-select: none; }
+  #cards .panel { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: 4.5rem 1.5rem 1.5rem; background: #fff; }
+  #cards .new { list-style: none; margin: 0 auto; padding: 0; width: fit-content; max-width: 100%; display: grid; gap: .35rem; font-size: clamp(1.15rem, 4.5vw, 1.5rem); }
+  #cards .new label { display: flex; align-items: center; gap: .6rem; padding: .2rem 0; cursor: pointer; }
+  #cards .new input { flex: none; width: 1.4em; height: 1.4em; margin: 0; accent-color: #6b2f14; cursor: pointer; }
+  #cards .new input:checked + span { text-decoration: line-through; color: #a8998a; }
+  #cards .do { flex: 1; display: flex; align-items: center; justify-content: center; margin: 1rem 0; text-align: center; font-weight: 700; font-size: clamp(2rem, 8.5vw, 3.5rem); line-height: 1.35; }
+  .timer { display: flex; align-items: center; justify-content: center; gap: .5rem; flex-wrap: wrap; }
+  .timer .time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 4.5ch; text-align: center; direction: ltr; }
+  .timer button { padding: .4rem 1rem; }
+  .timer .reset { padding: .4rem .7rem; font-family: system-ui, sans-serif; }
+  .timer.running .go { background: #6b2f14; color: #fff; }
+  .timer.done .time { color: #b3261e; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  #bar-list { flex-basis: 100%; margin: 0; padding-inline-start: 1.25rem; font-size: 1.05rem; }
+  #bar-list:empty { display: none; }
+  #cards .timer { margin-bottom: 1.5rem; }
+  #cards .timer .time { font-size: clamp(2rem, 9vw, 3.5rem); flex-basis: 100%; }
+  #cards .timer button { font-size: 1.15rem; }
+  #cards .count { margin: 0; text-align: center; font: 700 clamp(1.6rem, 5vw, 2.25rem)/1.2 'Toffee', 'Amatic SC', David, serif; color: #7a6a5c; }
+  #cards .close { position: absolute; top: max(1.85rem, calc(env(safe-area-inset-top) + .85rem)); left: 1.85rem; z-index: 3; width: 2.75rem; height: 2.75rem; padding: 0; font: 700 1.2rem/1 system-ui, sans-serif; }
   button:disabled { opacity: .45; cursor: default; }
   .tags { display: flex; flex-wrap: wrap; gap: .4rem; }
   .tags a { font-size: .85rem; padding: .15rem .75rem; border-radius: 999px; background: #f3e6d0; color: #6b2f14; text-decoration: none; }

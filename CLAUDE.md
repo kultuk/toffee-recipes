@@ -33,7 +33,12 @@ matched against title, tags and ingredients.
 
 ## Cooking mode
 Script in `src/pages/recipes/[id].astro`: highlights one step and its ingredients, shows it in a
-bottom bar, scrolls the table toward the top of the screen (as far as the page allows), and requests a screen wake lock.
+bottom bar (the instruction, then its new ingredients as a bulleted list), scrolls the table toward the top of the screen (as far as the page allows), and requests a screen wake lock.
+The bar's full-screen button opens `#cards`: one card per step (new ingredients on top as a checklist, ticks kept until the page reloads; the instruction in bold in
+the middle, "שלב x מתוך n" at the bottom) in a right-to-left scroll-snap track, so a swipe changes cards. Tapping the
+card's left third goes to the next step, the right third to the previous one; arrow keys and Esc work too.
+Steps whose text names a time ("15 דקות", "דקה", "חצי שעה", "שעתיים"…) get a start/stop/reset timer on their full-screen
+card only (`src/lib/timer.ts`); one timer per step, it beeps and vibrates at zero.
 
 ## Fonts
 Headings (and the share image title) use 'Toffee', the owner's handwriting font (`src/fonts/Toffee-Regular.woff2`,
