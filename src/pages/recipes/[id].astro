@@ -246,7 +246,7 @@ const jsonLd = JSON.stringify({
   .cards-open, .cards-open body { overflow: hidden; }
   #cards .track { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
   #cards .track::-webkit-scrollbar { display: none; }
-  #cards .card { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; box-sizing: border-box; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); cursor: pointer; user-select: none; }
+  #cards .card { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; box-sizing: border-box; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
   #cards .panel { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: 4.5rem 1.5rem 1.5rem; background: #fff; }
   #cards .new { list-style: none; margin: 0 auto; padding: 0; width: fit-content; max-width: 100%; display: grid; gap: .35rem; font-size: clamp(1.15rem, 4.5vw, 1.5rem); }
   #cards .new label { display: flex; align-items: center; gap: .6rem; padding: .2rem 0; cursor: pointer; }
