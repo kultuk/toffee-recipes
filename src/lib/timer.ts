@@ -45,7 +45,9 @@ function beep() {
 function render() {
   document.querySelectorAll<HTMLElement>('.timer[data-timer]').forEach((el) => {
     const t = timers.get(Number(el.dataset.timer))!;
-    el.querySelector('.time')!.textContent = t.done ? 'הזמן נגמר!' : clock(remaining(t));
+    const time = el.querySelector<HTMLElement>('.time')!;
+    time.textContent = t.done ? 'הזמן נגמר!' : clock(remaining(t));
+    time.dir = t.done ? 'rtl' : 'ltr'; // digits left to right, the message right to left
     el.classList.toggle('running', running(t));
     el.classList.toggle('done', t.done);
     el.querySelector('.go')!.textContent = running(t) ? 'עצירה' : t.left < t.total && !t.done ? 'המשך' : 'הפעלת טיימר';
