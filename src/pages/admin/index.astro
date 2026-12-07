@@ -1,0 +1,12 @@
+---
+// The owner's page for approving user recipes for the main page
+import Base from '../../layouts/Base.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import Admin from '../../islands/Admin';
+import '../../styles/forms.css';
+import '../../styles/cards.css';
+---
+<Base title="ניהול | המתכונים של טופי" noindex>
+  <SiteHeader link />
+  <Admin client:only="react" />
+</Base>

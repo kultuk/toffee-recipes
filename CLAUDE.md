@@ -1,15 +1,17 @@
 # המתכונים של טופי
 
-Static recipe site (Astro), Hebrew and right-to-left. No backend. Only the owner publishes recipes.
+Static recipe site (Astro), Hebrew and right-to-left. The owner's recipes are YAML files; user recipes
+(in progress, see `PLAN.md`) live in Convex.
 
 ## Commands
 - `npm install`
 - `npm run dev`
 - `npm run build` (output in `dist/`)
+- `npm run dev:convex` (Convex backend; keep it running while working on `convex/`)
 
 ## Layout
 - `src/data/recipes/*.yaml`: one recipe per file (`title`, `added` date, `order`, `steps[]` with `do` and optional `add`). The main page lists newest `added` first (`order` breaks ties) and shows the date on each card.
-- `src/components/RecipeTable.astro`: tabular layout. One instruction per column; each step cell spans
+- `src/lib/table.ts` (`tableHtml`, drawn by `src/components/RecipeTable.astro` and by user recipe pages; styles in `src/styles/table.css`): tabular layout. One instruction per column; each step cell spans
   every ingredient added so far, with one light-bordered empty cell
   per remaining row below. With a mouse the table drags sideways and shows a scrollbar that is always visible; when it is wider than the screen, arrow buttons above it (`#back`, `#fwd` in the recipe page) scroll it, which also covers Firefox, where the scrollbar can stay hidden.
 - `astro.config.mjs`: `site` and `base` come from `GITHUB_REPOSITORY`. Prefix internal links with `import.meta.env.BASE_URL`.
@@ -34,7 +36,7 @@ matched against title, tags and ingredients.
 ## Cooking mode
 Script in `src/pages/recipes/[id].astro`: highlights one step and its ingredients, shows it in a
 bottom bar (the instruction, then its new ingredients as a bulleted list), scrolls the table toward the top of the screen (as far as the page allows), and requests a screen wake lock.
-The bar's full-screen button opens `#cards`: one card per step (new ingredients on top as a checklist, ticks kept until the page reloads; the instruction in bold in
+Starting cooking mode opens `#cards` at once (closing them leaves the bar; its full-screen button reopens them); each card has its own ✕. On wide screens (48rem+) the card is 36rem×44rem at most, centered over the faded page, without real full screen (phones get real full screen). One card per step (new ingredients on top as a checklist, ticks kept until the page reloads; the instruction in bold in
 the middle, "שלב x מתוך n" at the bottom) in a right-to-left scroll-snap track, so a swipe changes cards. Tapping the
 card's left third goes to the next step, the right third to the previous one; arrow keys and Esc work too.
 Steps whose text names a time ("15 דקות", "דקה", "חצי שעה", "שעתיים"…) get a start/stop/reset timer on their full-screen
@@ -70,3 +72,73 @@ Cards without a photo show a colored placeholder.
 - The first 3 recipes were copied from the owner's Google Sheet "מתכונים" (no automatic sync); ג'בטות was sent in chat.
 - Checked at phone width in headless Chromium only, not on a real device.
 - Deployed to GitHub Pages: repo kultuk/toffee-recipes, site https://kultuk.github.io/toffee-recipes/
+
+## User recipes (Convex)
+Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before writing Convex code.
+- `convex/`: schema (`users`, `recipes` with random `slug` and `status` link/waiting/public/hidden), `recipes.ts`
+  (get, mine, profile, save, remove, uploadUrl), `users.ts`, `auth.ts` (Convex Auth, Google only).
+- The site reaches Convex only through `src/lib/api.ts` (public pages; when the public answer is "not found"
+  and the reader is signed in, it asks again with the login read from Convex Auth's localStorage session,
+  so authors and the owner see hidden recipes and blocked users' pages) and `src/islands/backend.tsx`
+  (React islands with login), so a move to another backend rewrites those two files and `convex/`.
+- `src/components/RecipeBody.astro` + `src/lib/recipePage.ts` (`initRecipePage`) serve both the built recipe
+  pages and `/r/?id=` (a user recipe drawn in the browser). `/edit/` is the editor (`src/islands/Editor.tsx`);
+  an ingredient starting with a number doubles, an instruction never does.
+- `/u/?id=` (`src/islands/UserPage.tsx`): a user's page, by link only: name and recipes that aren't hidden. For the
+  user themself it is also where they manage everything (recipes with state, editing, suggesting, share link, "עריכת פרטים"
+  (a `<dialog>` with name and the favourites-public switch, saved by `users.saveSettings`; put later settings there),
+  favourites, recipe space, account deletion); `/u/` alone is the signed-in user's own page. There is no `/my/`.
+  Cards: `src/styles/cards.css`.
+- Header (`src/components/SiteHeader.astro`), top left: "המתכונים שלי" (own page), "ניהול" (admins), "התנתקות"
+  (`signOut` in `src/lib/api.ts`), or "התחברות" (`/signin/?back=`, `src/islands/FavoriteSignIn.tsx`). It reads
+  hints the islands keep in localStorage (`toffee.profileId`, `toffee.admin`); the backend still decides.
+- Editor tags: `src/islands/TagInput.tsx` (chips, suggestions from the site's tags and the user's own, new tags).
+  Ingredient lines are read by `src/lib/amountText.ts`: a number, or a unit word without one ("כף שמן",
+  "חצי כוס"), makes a scalable amount with forms for 1, ½ and ¼.
+- Main page: "הצעה לעמוד הראשי" sets `waiting`; the owner (`users.admin`, set with `npx convex run users:setAdmin`)
+  approves on `/admin/` (`src/islands/Admin.tsx`, `convex/admin.ts`). Approving copies the recipe to `published`
+  and runs the deploy workflow (`convex/rebuild.ts`, needs `GITHUB_TOKEN` on the deployment). Edits to a public
+  recipe set `changed` and wait for approval; the main page keeps `published`. The build reads approved recipes
+  with `getPublished()` (`src/lib/api.ts`) for the main page, `/recipes/<slug>/` and `og/<slug>.jpg`.
+- Photos: `dropImage` keeps a photo while the live or the published version uses it. `save` takes only
+  JPEG/PNG/WebP, and refuses a photo another recipe uses.
+- `users.recipeCount` is kept by `save` and `deleteRecipe`; `npx convex run users:recount` recounts everyone.
+- Reports (`convex/reports.ts`, anyone may send; reporter not stored), limits (`convex/limits.ts`, rate limiter
+  component), account deletion (`users.deleteAccount`), blocking (`admin.block`: signs out, hides recipes and page,
+  takes them off the main page; `currentUser` treats a blocked user as signed out). `/privacy/` is linked in the footer.
+- The UI calls the owner "מנהלי האתר" (neutral). Backend tests: `npm test` (`convex/recipes.test.ts`, convex-test
+  with real sessions via `@convex-dev/auth/test`). Owner's checklist and going-live steps: `TESTING.md`.
+- Recipe space: 50 recipes per user (`users.recipeQuota`, default `RECIPE_QUOTA_STEP` in `convex/users.ts`).
+  When it's full, `users.requestSpace` sets `spaceRequestedAt`; the owner answers on /admin/ → משתמשים
+  (`admin.answerSpaceRequest`; each approval adds 50). `admin.storage` totals the stored files.
+- `convex/crons.ts`: nightly `cleanup.unusedUploads` deletes stored files over a day old that no recipe
+  (live or published version) uses.
+- Favourites (`convex/favorites.ts`, table `favorites`: user + recipe id, the owner's YAML id or a user
+  recipe's slug): heart `#fav` next to the quantity picker on every recipe page (`src/lib/favorite.ts`).
+  Signed out, it asks to sign in and links to `/signin/?fav=&back=` (`src/islands/FavoriteSignIn.tsx`),
+  which starts Google sign-in, adds the favourite and goes back. the user's page lists them, and shows them to anyone
+  with the link only if `users.favoritesPublic` (off by default; `favorites.of`, read-only; empty for a blocked user unless an admin looks); the owner's recipes
+  come from the page (`OwnRecipe`, built from YAML; their cards say "מתכון של טופי"), user recipes from the backend
+  (with their author's name). Any visible recipe can be a favourite, including other users' and one's own.
+- Every recipe card (main page, user pages, favourites) has a heart with how many users favourite it, private
+  favourites too, on the photo's top left; none at 0. Table `favoriteCounts` (kept by `favorites.set`, `deleteRecipe`,
+  `deleteAccount`; `npx convex run favorites:recount` rebuilds it), read with `favorites.counts`; markup in
+  `src/lib/favCount.ts` (main page script) and `FavCount` in `UserPage.tsx`.
+- `CONVEX_URL` comes from `.env.local` locally (see `astro.config.mjs`); the GitHub build needs it set.
+- The deploy workflow reads `CONVEX_URL` from the repository variable `vars.CONVEX_URL`.
+- Dev deployment env: `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` (placeholders until the owner
+  creates a Google OAuth client), `SITE_ORIGINS` (where sign-in may return, comma-separated).
+
+<!-- convex-ai-start -->
+
+This project uses [Convex](https://convex.dev) as its backend.
+
+When working on Convex code, **always read
+`convex/_generated/ai/guidelines.md` first** for important guidelines on
+how to correctly use Convex APIs and patterns. The file contains rules that
+override what you may have learned about Convex from training data.
+
+Convex agent skills for common tasks can be installed by running
+`npx convex ai-files install`.
+
+<!-- convex-ai-end -->

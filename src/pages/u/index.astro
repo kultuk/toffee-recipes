@@ -1,0 +1,26 @@
+---
+// A user's page (/u/?id=…): their name and recipes, by link only, not indexed. For the user themself
+// (and /u/ alone, when signed in) it is also where they manage their recipes, name, favourites and account.
+import { getCollection } from 'astro:content';
+import { getImage } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import UserPage, { type OwnRecipe } from '../../islands/UserPage';
+import '../../styles/forms.css';
+import '../../styles/cards.css';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+// The site's own recipes, for favourites (they live in YAML, not in the backend)
+const own: OwnRecipe[] = await Promise.all((await getCollection('recipes')).map(async (r) => ({
+  id: r.id,
+  title: r.data.title,
+  tags: r.data.tags,
+  url: `${base}recipes/${r.id}/`,
+  imageUrl: r.data.image ? (await getImage({ src: r.data.image, width: 640, height: 420, fit: 'cover' })).src : null,
+  stepCount: r.data.steps.length,
+  ingredientCount: r.data.steps.reduce((n, s) => n + s.add.length, 0),
+})));
+---
+<Base title="מתכונים | המתכונים של טופי" noindex>
+  <SiteHeader owner />
+  <UserPage client:only="react" own={own} />
+</Base>

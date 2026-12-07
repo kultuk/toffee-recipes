@@ -1,0 +1,192 @@
+// The site's door to the backend for pages with login (React islands). Public pages use
+// src/lib/api.ts. A move away from Convex rewrites these two files and convex/, not the pages.
+import { useEffect, type ReactNode } from 'react';
+import { ConvexReactClient, useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { ConvexAuthProvider, useAuthActions } from '@convex-dev/auth/react';
+import { useSignInWithGoogle } from '@convex-dev/auth/methods/google/react';
+import { useOauth } from '@convex-dev/auth/methods/oauth/react';
+import { api } from '../../convex/_generated/api';
+import type { Id } from '../../convex/_generated/dataModel';
+import type { FunctionArgs, FunctionReturnType } from 'convex/server';
+
+let client: ConvexReactClient | undefined;
+
+// Wrap each island that uses the hooks below
+export function Backend({ children }: { children: ReactNode }) {
+  client ??= new ConvexReactClient(import.meta.env.PUBLIC_CONVEX_URL);
+  return (
+    <ConvexAuthProvider
+      client={client}
+      api={{ refreshSession: api.auth.refreshSession, signOut: api.auth.signOut, isAuthenticated: api.auth.isAuthenticated }}
+    >
+      {children}
+    </ConvexAuthProvider>
+  );
+}
+
+// Remembered so pages without React (recipe pages, the header) know who is signed in without
+// loading the backend: "edit" for the author, the header's links. Only hints: the backend decides.
+const PROFILE_KEY = 'toffee.profileId';
+const ADMIN_KEY = 'toffee.admin';
+export const myProfileId = () => localStorage.getItem(PROFILE_KEY);
+const forget = () => { localStorage.removeItem(PROFILE_KEY); localStorage.removeItem(ADMIN_KEY); };
+
+export type Me = NonNullable<FunctionReturnType<typeof api.users.me>>;
+
+export function useSession() {
+  const { isLoading, isAuthenticated } = useConvexAuth();
+  const me = useQuery(api.users.me, isAuthenticated ? {} : 'skip');
+  useEffect(() => {
+    if (me) {
+      localStorage.setItem(PROFILE_KEY, me.profileId);
+      if (me.admin) localStorage.setItem(ADMIN_KEY, '1'); else localStorage.removeItem(ADMIN_KEY);
+    } else if (!isLoading && (!isAuthenticated || me === null)) {
+      forget(); // signed out, or the session ended
+    }
+  }, [me?.profileId, me?.admin, isLoading, isAuthenticated, me === null]);
+  return { isLoading: isLoading || (isAuthenticated && me === undefined), me: me ?? null };
+}
+
+// A user's page as others see it: null when there's none, undefined while loading
+export function useProfile(profileId: string | null) {
+  return useQuery(api.recipes.profile, profileId ? { profileId } : 'skip');
+}
+
+export function useSignIn() {
+  const { signIn } = useSignInWithGoogle(api.auth);
+  const { flowError } = useOauth();
+  return { signIn: () => signIn({ redirectTo: location.href }), error: flowError };
+}
+
+export function useSignOut() {
+  const { signOut } = useAuthActions();
+  return async () => {
+    forget();
+    await signOut();
+  };
+}
+
+export interface RecipeInput {
+  slug?: string;
+  title: string;
+  tags: string[];
+  steps: FunctionArgs<typeof api.recipes.save>['steps'];
+  photo?: Blob | null; // a new photo, null to remove it, undefined to keep it
+}
+
+// A recipe to edit: null when it doesn't exist or isn't the user's, undefined while loading
+export function useOwnRecipe(slug: string | null) {
+  const r = useQuery(api.recipes.get, slug ? { slug } : 'skip');
+  if (!slug) return null;
+  if (r === undefined) return undefined;
+  return r && r.isMine ? r : null;
+}
+
+export function useSaveRecipe() {
+  const save = useMutation(api.recipes.save);
+  const uploadUrl = useMutation(api.recipes.uploadUrl);
+  return async ({ photo, ...recipe }: RecipeInput): Promise<string> => {
+    let imageId: Id<'_storage'> | null | undefined = photo === null ? null : undefined;
+    if (photo) {
+      const res = await fetch(await uploadUrl(), { method: 'POST', headers: { 'Content-Type': photo.type }, body: photo });
+      if (!res.ok) throw new Error('העלאת התמונה נכשלה');
+      imageId = (await res.json()).storageId;
+    }
+    return await save({ ...recipe, imageId });
+  };
+}
+
+export function useMyRecipes() {
+  return useQuery(api.recipes.mine);
+}
+
+export function useSaveSettings() {
+  const save = useMutation(api.users.saveSettings);
+  return (settings: { name: string; favoritesPublic: boolean }) => save(settings);
+}
+
+export function useRequestSpace() {
+  const request = useMutation(api.users.requestSpace);
+  return () => request({});
+}
+
+export function useFavorites() {
+  return useQuery(api.favorites.mine);
+}
+
+// How many people favourite each of these recipes (live)
+export function useFavoriteCounts(recipes: string[]) {
+  return useQuery(api.favorites.counts, recipes.length ? { recipes: recipes.slice(0, 500) } : 'skip');
+}
+
+// Another user's favourites, as their page shows them to anyone
+export function useFavoritesOf(profileId: string) {
+  return useQuery(api.favorites.of, { profileId });
+}
+
+export function useSetFavorite() {
+  const set = useMutation(api.favorites.set);
+  return (recipe: string, on: boolean) => set({ recipe, on });
+}
+
+export function useSuggest() {
+  const suggest = useMutation(api.recipes.suggest);
+  return (slug: string, on: boolean) => suggest({ slug, on });
+}
+
+// The owner's page
+export function useAdminOverview() {
+  return useQuery(api.admin.overview);
+}
+
+export function useSpaceRequests() {
+  return useQuery(api.admin.spaceRequests);
+}
+
+export function useStorage() {
+  return useQuery(api.admin.storage);
+}
+
+export function useAdminUsers() {
+  return useQuery(api.admin.users);
+}
+
+export function useAdminActions() {
+  const approve = useMutation(api.admin.approve);
+  const reject = useMutation(api.admin.reject);
+  const takeOff = useMutation(api.admin.takeOff);
+  const hide = useMutation(api.admin.hide);
+  const dismiss = useMutation(api.admin.dismissReport);
+  const block = useMutation(api.admin.block);
+  const answerSpace = useMutation(api.admin.answerSpaceRequest);
+  return {
+    answerSpace: (profileId: string, approve: boolean) => answerSpace({ profileId, approve }),
+    block: (profileId: string, blocked: boolean) => block({ profileId, blocked }),
+    dismissReport: (id: Id<'reports'>) => dismiss({ id }),
+    approve: (slug: string) => approve({ slug }),
+    reject: (slug: string, note: string) => reject({ slug, note }),
+    takeOff: (slug: string) => takeOff({ slug }),
+    hide: (slug: string, hidden: boolean) => hide({ slug, hidden }),
+  };
+}
+
+export function useDeleteAccount() {
+  const deleteAccount = useMutation(api.users.deleteAccount);
+  const { signOut } = useAuthActions();
+  return async () => {
+    await deleteAccount({});
+    forget();
+    await signOut().catch(() => {}); // the session is already gone
+  };
+}
+
+export function useRemoveRecipe() {
+  const remove = useMutation(api.recipes.remove);
+  return (slug: string) => remove({ slug });
+}
+
+// The message of an error thrown by the backend (ConvexError data), or a general one
+export function errorText(e: unknown): string {
+  const data = (e as { data?: unknown })?.data;
+  return typeof data === 'string' ? data : 'משהו השתבש. נסו שוב.';
+}

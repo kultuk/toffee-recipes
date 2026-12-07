@@ -1,0 +1,18 @@
+---
+// Write a new recipe (/edit/) or edit one of your own (/edit/?id=…)
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import Editor from '../../islands/Editor';
+import { getPublished } from '../../lib/api';
+import '../../styles/forms.css';
+// Tag suggestions: the tags on the main page (the site's recipes and approved user recipes)
+const knownTags = [...new Set([
+  ...(await getCollection('recipes')).flatMap((r) => r.data.tags),
+  ...(await getPublished()).flatMap((r) => r.tags),
+])];
+---
+<Base title="כתיבת מתכון | המתכונים של טופי" noindex>
+  <SiteHeader link />
+  <Editor client:only="react" knownTags={knownTags} />
+</Base>

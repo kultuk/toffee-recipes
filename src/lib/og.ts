@@ -60,7 +60,7 @@ async function logo(height: number) {
   return sharp(LOGO).resize({ height }).toBuffer({ resolveWithObject: true });
 }
 
-async function withPhoto(photo: string, recipe?: string): Promise<Buffer> {
+async function withPhoto(photo: string | Buffer, recipe?: string): Promise<Buffer> {
   const l = await logo(190);
   const logoLeft = W - MARGIN - l.info.width, logoTop = H - MARGIN - l.info.height;
   const layers: sharp.OverlayOptions[] = [{ input: l.data, left: logoLeft, top: logoTop }];
@@ -105,7 +105,7 @@ async function titleCard(recipe?: string): Promise<Buffer> {
     .jpeg({ quality: 85, mozjpeg: true }).toBuffer();
 }
 
-export function ogImage(photo?: string, recipe?: string): Promise<Buffer> {
+export function ogImage(photo?: string | Buffer, recipe?: string): Promise<Buffer> {
   return photo ? withPhoto(photo, recipe) : titleCard(recipe);
 }
 

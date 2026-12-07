@@ -1,0 +1,367 @@
+// A user's page (/u/): their recipes for everyone; for the user themself also their state, editing,
+// settings, favourites and account (this used to be a separate המתכונים שלי page)
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Backend, errorText, useDeleteAccount, useFavoriteCounts, useFavorites, useFavoritesOf, useMyRecipes, useProfile, useRequestSpace, useSaveSettings, useSession, useSetFavorite, useSuggest, type Me } from './backend';
+import { SignInGate } from './SignIn';
+import { STATUS_TEXT, absolute, adminUrl, dateText, editUrl, privacyUrl, profileUrl, recipeUrl, shareLink, type RecipeCard } from '../lib/api';
+import { PLACEHOLDER_COLORS } from '../lib/cards';
+import { HEART_PATH, favCountLabel } from '../lib/favCount';
+
+// A button that shares or copies a link and says so for a moment
+function ShareButton({ url, title, label }: { url: string; title: string; label: string }) {
+  const [done, setDone] = useState('');
+  async function click() {
+    const result = await shareLink(absolute(url), title);
+    setDone(result === 'copied' ? 'הקישור הועתק' : result === 'failed' ? 'לא הצלחנו להעתיק' : '');
+    setTimeout(() => setDone(''), 2000);
+  }
+  return <button type="button" className="ink" onClick={click} aria-live="polite">{done || label}</button>;
+}
+
+// "עריכת פרטים": a floating form with the user's settings (name, whether others see their favourites,
+// and any later ones). Changes are kept only on "שמירה".
+function Settings({ me }: { me: Me }) {
+  const save = useSaveSettings();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [name, setName] = useState(me.name);
+  const [favoritesPublic, setFavoritesPublic] = useState(me.favoritesPublic);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  function open() {
+    setName(me.name);
+    setFavoritesPublic(me.favoritesPublic);
+    setError('');
+    dialog.current?.showModal();
+  }
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await save({ name, favoritesPublic });
+      dialog.current?.close();
+    } catch (err) {
+      setError(errorText(err));
+    }
+    setBusy(false);
+  }
+  return (
+    <>
+      <button type="button" className="ink" onClick={open}>עריכת פרטים</button>
+      <dialog ref={dialog} className="settings-dialog ink" aria-labelledby="settings-title">
+        <form onSubmit={submit}>
+          <h2 id="settings-title">עריכת פרטים</h2>
+          <label className="field">
+            <span>השם שמופיע על המתכונים שלך</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required />
+          </label>
+          <label className="switch">
+            <input type="checkbox" role="switch" checked={favoritesPublic} onChange={(e) => setFavoritesPublic(e.target.checked)} />
+            <span className="track" aria-hidden="true" />
+            <span>להציג את המתכונים המועדפים שלי בעמוד שלי, לכל מי שיש לו את הקישור</span>
+          </label>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="row">
+            <button type="submit" className="ink primary" disabled={busy}>שמירה</button>
+            <button type="button" className="ink" onClick={() => dialog.current?.close()}>ביטול</button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  );
+}
+
+// The heart with how many people favourite a recipe; nothing when nobody does
+function FavCount({ n }: { n: number | undefined }) {
+  if (!n) return null;
+  return (
+    <span className="fav-count" role="img" aria-label={favCountLabel(n)} title={favCountLabel(n)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={HEART_PATH} /></svg>
+      {n}
+    </span>
+  );
+}
+
+type Counts = Record<string, number> | undefined;
+
+// Ask for the main page, or take the request back
+function SuggestButton({ r }: { r: RecipeCard }) {
+  const suggest = useSuggest();
+  const [busy, setBusy] = useState(false);
+  if (r.status !== 'link' && r.status !== 'waiting') return null;
+  const on = r.status === 'link';
+  async function click() {
+    setBusy(true);
+    try { await suggest(r.slug, on); } catch (err) { alert(errorText(err)); }
+    setBusy(false);
+  }
+  return (
+    <button type="button" className="ink" disabled={busy} onClick={click}>
+      {on ? 'הצעה לעמוד הראשי' : 'ביטול ההצעה'}
+    </button>
+  );
+}
+
+function Card({ r, i, count }: { r: RecipeCard; i: number; count: number | undefined }) {
+  return (
+    <li className="ink">
+      <a className="card-link" href={recipeUrl(r.slug)}>
+        <FavCount n={count} />
+        {r.imageUrl ? (
+          <img className="photo" src={r.imageUrl} alt="" loading="lazy" />
+        ) : (
+          <div className="photo" style={{ background: PLACEHOLDER_COLORS[i % 3] }} aria-hidden="true">{r.title[0]}</div>
+        )}
+        <div className="text">
+          <h2>{r.title}</h2>
+          <p>{r.ingredientCount} מצרכים · {r.stepCount} שלבים · עודכן ב-{dateText(r.updatedAt)}</p>
+          <span className={`status ${r.status}`}>{STATUS_TEXT[r.status]}</span>
+          {r.changed && <p className="status-note">השינויים האחרונים ממתינים לאישור. בינתיים בעמוד הראשי מופיעה הגרסה הקודמת.</p>}
+          {r.note !== null && !r.changed && (
+            <p className="status-note">
+              {r.status === 'public' ? 'השינויים האחרונים לא אושרו, ובעמוד הראשי נשארה הגרסה הקודמת' : 'לא אושר לעמוד הראשי'}
+              {r.note && `: ${r.note}`}
+            </p>
+          )}
+        </div>
+      </a>
+      <div className="card-actions">
+        <a className="ink" href={editUrl(r.slug)}>עריכה</a>
+        <ShareButton url={recipeUrl(r.slug)} title={r.title} label="שיתוף קישור" />
+        <SuggestButton r={r} />
+      </div>
+    </li>
+  );
+}
+
+// How many recipes the user has room for; when it's full, a request to the owner for more
+function Space({ count, quota, requested }: { count: number; quota: number; requested: boolean }) {
+  const request = useRequestSpace();
+  const [busy, setBusy] = useState(false);
+  const full = count >= quota;
+  async function click() {
+    setBusy(true);
+    try { await request(); } catch (err) { alert(errorText(err)); }
+    setBusy(false);
+  }
+  return (
+    <div className="space">
+      <p>{count === 1 ? 'מתכון אחד' : `${count} מתכונים`}</p>
+      {full && (requested ? (
+        <p className="status-note">אין מקום למתכונים נוספים. הבקשה למקום נוסף נשלחה למנהלי האתר.</p>
+      ) : (
+        <>
+          <p>אין מקום למתכונים נוספים.</p>
+          <button type="button" className="ink" disabled={busy} onClick={click}>בקשת מקום למתכונים נוספים</button>
+        </>
+      ))}
+    </div>
+  );
+}
+
+// One of the site owner's recipes, as the page passes it (they aren't in the backend)
+export interface OwnRecipe {
+  id: string; title: string; tags: string[]; url: string; imageUrl: string | null; stepCount: number; ingredientCount: number;
+}
+
+interface Favorite { recipe: string; url: string; title: string; imageUrl: string | null; stepCount: number; ingredientCount: number; author: string }
+// The site's own recipes (YAML) are Toffee's, as in the site name
+const OWNER_NAME = 'טופי';
+
+function FavoriteCard({ f, i, editable, count }: { f: Favorite; i: number; editable: boolean; count: number | undefined }) {
+  const setFavorite = useSetFavorite();
+  const [busy, setBusy] = useState(false);
+  async function remove() {
+    setBusy(true);
+    try { await setFavorite(f.recipe, false); } catch (err) { alert(errorText(err)); setBusy(false); }
+  }
+  return (
+    <li className="ink">
+      <a className="card-link" href={f.url}>
+        <FavCount n={count} />
+        {f.imageUrl ? (
+          <img className="photo" src={f.imageUrl} alt="" loading="lazy" />
+        ) : (
+          <div className="photo" style={{ background: PLACEHOLDER_COLORS[i % 3] }} aria-hidden="true">{f.title[0]}</div>
+        )}
+        <div className="text">
+          <h2>{f.title}</h2>
+          <p>{f.ingredientCount} מצרכים · {f.stepCount} שלבים</p>
+          <p>מתכון של {f.author}</p>
+        </div>
+      </a>
+      {editable && (
+        <div className="card-actions">
+          <button type="button" className="ink" disabled={busy} onClick={remove}>הסרה מהמועדפים</button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+type FavoriteRows = NonNullable<ReturnType<typeof useFavorites>>;
+
+// The signed-in user's favourites on their own page, with "remove"
+function Favorites({ own, shown }: { own: OwnRecipe[]; shown: boolean }) {
+  const favorites = useFavorites();
+  const note = shown ? 'מוצגים בעמוד שלך לכל מי שיש לו את הקישור.' : 'רק את/ה רואה אותם. אפשר להציג אותם לאחרים ב"עריכת פרטים".';
+  return <FavoriteList own={own} favorites={favorites} editable note={note} />;
+}
+
+// Someone's favourites on their page, as anyone sees them
+function TheirFavorites({ own, profileId }: { own: OwnRecipe[]; profileId: string }) {
+  const favorites = useFavoritesOf(profileId);
+  if (!favorites?.length) return null;
+  return <FavoriteList own={own} favorites={favorites} editable={false} />;
+}
+
+function FavoriteList({ own, favorites, editable, note }: { own: OwnRecipe[]; favorites: FavoriteRows | undefined; editable: boolean; note?: string }) {
+  const counts = useFavoriteCounts(favorites?.map((f) => f.recipe) ?? []);
+  if (favorites === undefined) return null;
+  const byId = new Map(own.map((r) => [r.id, r]));
+  const list: Favorite[] = favorites.flatMap((f): Favorite[] => {
+    if (f.card) return [{ recipe: f.recipe, url: recipeUrl(f.recipe), ...f.card }];
+    const r = byId.get(f.recipe);
+    return r ? [{ recipe: f.recipe, ...r, author: OWNER_NAME }] : []; // a recipe that no longer exists
+  });
+  return (
+    <section className="favorites">
+      <h2 className="page-title">מתכונים מועדפים</h2>
+      {note && <p className="page-sub">{note}</p>}
+      {list.length === 0 ? (
+        <p className="message">עוד אין לך מתכונים מועדפים. אפשר להוסיף מתכון בלב שבעמוד שלו.</p>
+      ) : (
+        <ul className="recipe-cards">{list.map((f, i) => <FavoriteCard key={f.recipe} f={f} i={i} editable={editable} count={counts?.[f.recipe]} />)}</ul>
+      )}
+    </section>
+  );
+}
+
+// Delete everything: asks twice, the second time for the word "מחיקה"
+function DeleteAccount({ count }: { count: number }) {
+  const deleteAccount = useDeleteAccount();
+  const [busy, setBusy] = useState(false);
+  async function click() {
+    const what = count ? `החשבון שלך ו-${count} המתכונים שלך, עם התמונות,` : 'החשבון שלך';
+    if (!confirm(`${what} יימחקו לצמיתות. אי אפשר לבטל את זה. להמשיך?`)) return;
+    if (prompt('כדי לאשר, כתבו: מחיקה')?.trim() !== 'מחיקה') return;
+    setBusy(true);
+    try {
+      await deleteAccount();
+      location.href = import.meta.env.BASE_URL;
+    } catch (err) {
+      alert(errorText(err));
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="danger-zone">
+      <p>
+        <a href={privacyUrl()}>מה נשמר עליך באתר</a> ·{' '}
+        <button type="button" className="link danger" disabled={busy} onClick={click}>מחיקת החשבון וכל המתכונים שלי</button>
+      </p>
+    </section>
+  );
+}
+
+// The owner's view of their page: everything others see, plus what only they may do
+function OwnerView({ own, me }: { own: OwnRecipe[]; me: Me }) {
+  const recipes = useMyRecipes();
+  const counts: Counts = useFavoriteCounts(recipes?.map((r) => r.slug) ?? []);
+  return (
+    <>
+      <div className="mine-box ink">
+        <p>השם שמופיע על המתכונים שלך: <strong>{me.name}</strong></p>
+        <p>
+          העמוד שלך מציג את המתכונים שלך{me.favoritesPublic ? ' ואת המועדפים שלך' : ''} לכל מי שיש לו את הקישור אליו.
+          מצב המתכונים והעריכה מוצגים רק לך.
+        </p>
+        <div className="row">
+          <Settings me={me} />
+          <ShareButton url={profileUrl(me.profileId)} title={`המתכונים של ${me.name}`} label="שיתוף הקישור לעמוד שלי" />
+        </div>
+      </div>
+      <p className="new-recipe">
+        {me.recipeCount < me.recipeQuota && <a className="ink button-link primary" href={editUrl()}>+ מתכון חדש</a>}
+      </p>
+      <Space count={me.recipeCount} quota={me.recipeQuota} requested={me.spaceRequested} />
+      {recipes === undefined ? (
+        <p className="message">טוען…</p>
+      ) : recipes.length === 0 ? (
+        <p className="message">עוד אין לך מתכונים. אפשר להתחיל ב"מתכון חדש".</p>
+      ) : (
+        <ul className="recipe-cards">
+          {recipes.map((r, i) => <Card key={r.slug} r={r} i={i} count={counts?.[r.slug]} />)}
+        </ul>
+      )}
+      <Favorites own={own} shown={me.favoritesPublic} />
+      {recipes !== undefined && <DeleteAccount count={recipes.length} />}
+    </>
+  );
+}
+
+// What everyone else sees: the user's recipes that aren't hidden
+function PublicView({ profile, profileId, own }: { profile: NonNullable<ReturnType<typeof useProfile>>; profileId: string; own: OwnRecipe[] }) {
+  const counts: Counts = useFavoriteCounts(profile.recipes.map((r) => r.slug));
+  const n = profile.recipes.length;
+  return (
+    <>
+      <p className="page-sub">{n === 0 ? 'עוד אין כאן מתכונים' : n === 1 ? 'מתכון אחד' : `${n} מתכונים`}</p>
+      <ul className="recipe-cards">
+        {profile.recipes.map((r, i) => (
+          <li key={r.slug} className="ink">
+            <a className="card-link" href={recipeUrl(r.slug)}>
+              <FavCount n={counts?.[r.slug]} />
+              {r.imageUrl ? (
+                <img className="photo" src={r.imageUrl} alt="" loading="lazy" />
+              ) : (
+                <div className="photo" style={{ background: PLACEHOLDER_COLORS[i % 3] }} aria-hidden="true">{r.title[0]}</div>
+              )}
+              <div className="text">
+                <h2>{r.title}</h2>
+                <p>{r.ingredientCount} מצרכים · {r.stepCount} שלבים</p>
+                <p className="tags">{r.tags.map((t) => <span key={t}>{t}</span>)}</p>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <TheirFavorites own={own} profileId={profileId} />
+    </>
+  );
+}
+
+// "המתכונים של <name>" under the logo, and in the tab
+function useTitle(name: string | undefined) {
+  useEffect(() => {
+    if (!name) return;
+    document.querySelector('.site .name')!.textContent = `המתכונים של ${name}`;
+    document.title = `המתכונים של ${name} | המתכונים של טופי`;
+  }, [name]);
+}
+
+// /u/?id=…: a user's page. Their own shows their recipes with what they can do with them;
+// /u/ alone is the signed-in user's own page (or a sign-in).
+function Page({ own }: { own: OwnRecipe[] }) {
+  const id = new URLSearchParams(location.search).get('id');
+  const { isLoading, me } = useSession();
+  const mine = !!me && (!id || id === me.profileId);
+  const profile = useProfile(!isLoading && !mine && id ? id : null);
+  useEffect(() => {
+    if (me && !id) history.replaceState(null, '', profileUrl(me.profileId));
+  }, [me?.profileId]);
+  useTitle(mine ? me!.name : profile?.name);
+  useEffect(() => {
+    if (!isLoading && !me && !id) document.querySelector('.site .name')!.textContent = 'המתכונים שלי';
+  }, [isLoading, me]);
+
+  if (isLoading) return <p className="message">טוען…</p>;
+  if (mine) return <OwnerView own={own} me={me!} />;
+  if (!id) return <SignInGate>{null}</SignInGate>;
+  if (profile === undefined) return <p className="message">טוען…</p>;
+  if (profile === null) return <p className="message">העמוד לא נמצא. אולי הקישור שגוי.</p>;
+  return <PublicView profile={profile} profileId={id} own={own} />;
+}
+
+export default function UserPage({ own }: { own: OwnRecipe[] }) {
+  return <Backend><Page own={own} /></Backend>;
+}

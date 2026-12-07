@@ -1,0 +1,294 @@
+import { ConvexError, v } from 'convex/values';
+import { internal } from './_generated/api';
+import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import type { Doc, Id } from './_generated/dataModel';
+import { amount, status, step, type Amount, type Step } from './validators';
+import { countRecipe, currentUser, quotaOf, recipeCount } from './users';
+import { randomId } from './ids';
+import { limit } from './limits';
+
+const MAX = { title: 80, tags: 8, tag: 20, steps: 60, add: 30, text: 300, image: 8 * 1024 * 1024 };
+// Photo formats only: an SVG or HTML file could carry a script, served from the backend's address
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+const recipeView = v.object({
+  slug: v.string(),
+  title: v.string(),
+  tags: v.array(v.string()),
+  steps: v.array(step),
+  imageUrl: v.union(v.string(), v.null()),
+  status,
+  updatedAt: v.number(),
+  author: v.object({ name: v.string(), profileId: v.string() }),
+  isMine: v.boolean(),
+});
+const cardView = v.object({
+  slug: v.string(),
+  title: v.string(),
+  tags: v.array(v.string()),
+  imageUrl: v.union(v.string(), v.null()),
+  status,
+  updatedAt: v.number(),
+  stepCount: v.number(),
+  ingredientCount: v.number(),
+  changed: v.boolean(), // on the main page, with edits waiting for approval
+  note: v.union(v.string(), v.null()), // the owner didn't approve it (or its last changes), maybe with a reason
+});
+
+async function view(ctx: QueryCtx, r: Doc<'recipes'>, viewer: Id<'users'> | undefined) {
+  const author = await ctx.db.get('users', r.authorId);
+  return {
+    slug: r.slug,
+    title: r.title,
+    tags: r.tags,
+    steps: r.steps,
+    imageUrl: r.imageId ? await ctx.storage.getUrl(r.imageId) : null,
+    status: r.status,
+    updatedAt: r.updatedAt,
+    author: { name: author?.name ?? '', profileId: author?.profileId ?? '' },
+    isMine: r.authorId === viewer,
+  };
+}
+
+export async function card(ctx: QueryCtx, r: Doc<'recipes'>) {
+  return {
+    slug: r.slug,
+    title: r.title,
+    tags: r.tags,
+    imageUrl: r.imageId ? await ctx.storage.getUrl(r.imageId) : null,
+    status: r.status,
+    updatedAt: r.updatedAt,
+    stepCount: r.steps.length,
+    ingredientCount: r.steps.reduce((n, s) => n + s.add.length, 0),
+    changed: r.status === 'public' && !!r.changed,
+    note: r.note ?? null,
+  };
+}
+
+// Delete a stored photo unless one of the recipe's versions still uses it
+export async function dropImage(ctx: MutationCtx, id: Id<'_storage'> | undefined, ...inUse: (Id<'_storage'> | undefined)[]) {
+  if (id && !inUse.includes(id)) await ctx.storage.delete(id);
+}
+
+// A recipe, its photos and the reports about it
+export async function deleteRecipe(ctx: MutationCtx, r: Doc<'recipes'>) {
+  await dropImage(ctx, r.imageId);
+  await dropImage(ctx, r.published?.imageId, r.imageId);
+  for await (const report of ctx.db.query('reports').withIndex('by_recipeId', (q) => q.eq('recipeId', r._id))) {
+    await ctx.db.delete('reports', report._id);
+  }
+  for await (const fav of ctx.db.query('favorites').withIndex('by_recipe', (q) => q.eq('recipe', r.slug))) {
+    await ctx.db.delete('favorites', fav._id);
+  }
+  const count = await ctx.db.query('favoriteCounts').withIndex('by_recipe', (q) => q.eq('recipe', r.slug)).unique();
+  if (count) await ctx.db.delete('favoriteCounts', count._id);
+  await ctx.db.delete('recipes', r._id);
+  await countRecipe(ctx, r.authorId, -1);
+}
+
+export const rebuildSoon = (ctx: MutationCtx) => ctx.scheduler.runAfter(0, internal.rebuild.run, {});
+
+export const bySlug = (ctx: QueryCtx, slug: string) =>
+  ctx.db.query('recipes').withIndex('by_slug', (q) => q.eq('slug', slug)).unique();
+
+// A recipe by its link. Hidden recipes are shown only to their author and the owner.
+// Whether this reader may see the recipe: hidden ones and blocked users' only for the author and the owner
+export async function visible(ctx: QueryCtx, r: Doc<'recipes'>, user: Doc<'users'> | null) {
+  if (r.authorId === user?._id || user?.admin) return true;
+  return r.status !== 'hidden' && !(await ctx.db.get('users', r.authorId))?.blocked;
+}
+
+export const get = query({
+  args: { slug: v.string() },
+  returns: v.union(v.null(), recipeView),
+  handler: async (ctx, { slug }) => {
+    const r = await bySlug(ctx, slug);
+    const user = await currentUser(ctx);
+    if (!r || !(await visible(ctx, r, user))) return null;
+    return await view(ctx, r, user?._id);
+  },
+});
+
+// The signed-in user's recipes, newest change first
+export const mine = query({
+  args: {},
+  returns: v.array(cardView),
+  handler: async (ctx) => {
+    const user = await currentUser(ctx);
+    if (!user) return [];
+    const rows = await ctx.db.query('recipes').withIndex('by_authorId', (q) => q.eq('authorId', user._id)).take(500);
+    rows.sort((a, b) => b.updatedAt - a.updatedAt);
+    return await Promise.all(rows.map((r) => card(ctx, r)));
+  },
+});
+
+// A profile page: the user's name and recipes that are not hidden
+export const profile = query({
+  args: { profileId: v.string() },
+  returns: v.union(v.null(), v.object({ name: v.string(), recipes: v.array(cardView) })),
+  handler: async (ctx, { profileId }) => {
+    const user = await ctx.db.query('users').withIndex('by_profileId', (q) => q.eq('profileId', profileId)).unique();
+    if (!user || (user.blocked && !(await currentUser(ctx))?.admin)) return null;
+    const rows = await ctx.db.query('recipes').withIndex('by_authorId', (q) => q.eq('authorId', user._id)).take(500);
+    const shown = rows.filter((r) => r.status !== 'hidden').sort((a, b) => b.updatedAt - a.updatedAt);
+    return { name: user.name, recipes: await Promise.all(shown.map((r) => card(ctx, r))) };
+  },
+});
+
+function clean(s: string, max: number, what: string): string {
+  const t = s.trim();
+  if (!t) throw new ConvexError(`${what} ריק`);
+  if (t.length > max) throw new ConvexError(`${what} ארוך מדי`);
+  return t;
+}
+
+function cleanAmount(a: Amount): Amount {
+  if (typeof a === 'string') return clean(a, MAX.text, 'טקסט');
+  const nums = [a.qty].flat();
+  if (!nums.length || nums.length > 2 || nums.some((n) => !Number.isFinite(n) || n <= 0 || n > 100000))
+    throw new ConvexError('כמות לא תקינה');
+  if (!a.many.includes('{n}')) throw new ConvexError('בטקסט של כמות חסר {n}');
+  for (const text of [a.many, a.one, a.half, a.quarter]) if (text !== undefined) clean(text, MAX.text, 'טקסט');
+  const fixed = Object.entries(a.at ?? {});
+  if (fixed.length > 10 || fixed.some(([factor]) => !/^\d+(\.\d+)?$/.test(factor) || factor.length > 6))
+    throw new ConvexError('כמות לא תקינה');
+  for (const [, text] of fixed) clean(text, MAX.text, 'טקסט');
+  if (a.vegan) cleanAmount(a.vegan);
+  return a;
+}
+
+function cleanSteps(steps: Step[]): Step[] {
+  if (!steps.length) throw new ConvexError('אין שלבים');
+  if (steps.length > MAX.steps) throw new ConvexError('יותר מדי שלבים');
+  return steps.map((s) => {
+    if (s.add.length > MAX.add) throw new ConvexError('יותר מדי מצרכים בשלב');
+    return { do: cleanAmount(s.do), add: s.add.map(cleanAmount) };
+  });
+}
+
+// An upload URL for a recipe photo (signed-in users only)
+export const uploadUrl = mutation({
+  args: {},
+  returns: v.string(),
+  handler: async (ctx) => {
+    const user = await currentUser(ctx);
+    if (!user) throw new ConvexError('צריך להתחבר');
+    await limit(ctx, 'upload', user._id);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+// Create a recipe (no slug) or update one of the user's own. New recipes are live by link at once.
+export const save = mutation({
+  args: {
+    slug: v.optional(v.string()),
+    title: v.string(),
+    tags: v.array(v.string()),
+    steps: v.array(v.object({ do: amount, add: v.array(amount) })),
+    // A new photo, null to remove the photo, or left out to keep it
+    imageId: v.optional(v.union(v.id('_storage'), v.null())),
+  },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const user = await currentUser(ctx);
+    if (!user) throw new ConvexError('צריך להתחבר');
+    await limit(ctx, 'saveRecipe', user._id);
+    if (!args.slug) {
+      if (recipeCount(user) >= quotaOf(user))
+        throw new ConvexError(`יש לך כבר ${quotaOf(user)} מתכונים, כל המקום שלך. אפשר לבקש עוד מקום בעמוד "המתכונים שלי".`);
+      await limit(ctx, 'newRecipe', user._id);
+    }
+    const fields = {
+      title: clean(args.title, MAX.title, 'שם המתכון'),
+      tags: [...new Set(args.tags.map((t) => t.trim()).filter(Boolean))].slice(0, MAX.tags).map((t) => clean(t, MAX.tag, 'תגית')),
+      steps: cleanSteps(args.steps),
+      updatedAt: Date.now(),
+    };
+    const r = args.slug ? await bySlug(ctx, args.slug) : null;
+    if (args.slug && (!r || r.authorId !== user._id)) throw new ConvexError('המתכון לא נמצא');
+    if (args.imageId) {
+      const file = await ctx.db.system.get('_storage', args.imageId);
+      if (!file || !IMAGE_TYPES.includes(file.contentType ?? '') || file.size > MAX.image) throw new ConvexError('תמונה לא תקינה');
+      // A photo belongs to one recipe: deleting that recipe deletes it, so another can't borrow it
+      const users = [
+        ...(await ctx.db.query('recipes').withIndex('by_imageId', (q) => q.eq('imageId', args.imageId!)).take(2)),
+        ...(await ctx.db.query('recipes').withIndex('by_publishedImageId', (q) => q.eq('published.imageId', args.imageId!)).take(2)),
+      ];
+      if (users.some((u) => u._id !== r?._id)) throw new ConvexError('תמונה לא תקינה');
+    }
+
+    if (!r) {
+      const slug = randomId();
+      await ctx.db.insert('recipes', { ...fields, slug, authorId: user._id, status: 'link', imageId: args.imageId ?? undefined });
+      await countRecipe(ctx, user._id, 1);
+      return slug;
+    }
+    // The main page keeps the approved version (and its photo) until the owner approves the change
+    if (args.imageId !== undefined) await dropImage(ctx, r.imageId, args.imageId ?? undefined, r.published?.imageId);
+    await ctx.db.patch('recipes', r._id, {
+      ...fields,
+      ...(args.imageId !== undefined && { imageId: args.imageId ?? undefined }),
+      ...(r.status === 'public' && { changed: true, note: undefined }), // a new change to approve
+    });
+    return r.slug;
+  },
+});
+
+export const remove = mutation({
+  args: { slug: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { slug }) => {
+    const user = await currentUser(ctx);
+    const r = await bySlug(ctx, slug);
+    if (!user || !r || r.authorId !== user._id) throw new ConvexError('המתכון לא נמצא');
+    await deleteRecipe(ctx, r);
+    if (r.status === 'public') await rebuildSoon(ctx); // take it off the main page
+    return null;
+  },
+});
+
+// Ask the owner to put the recipe on the main page, or take the request back
+export const suggest = mutation({
+  args: { slug: v.string(), on: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { slug, on }) => {
+    const user = await currentUser(ctx);
+    const r = await bySlug(ctx, slug);
+    if (!user || !r || r.authorId !== user._id) throw new ConvexError('המתכון לא נמצא');
+    if (on) await limit(ctx, 'suggest', user._id);
+    if (on && r.status === 'link') await ctx.db.patch('recipes', r._id, { status: 'waiting', note: undefined });
+    else if (!on && r.status === 'waiting') await ctx.db.patch('recipes', r._id, { status: 'link' });
+    else throw new ConvexError('אי אפשר לשנות את המצב של המתכון הזה');
+    return null;
+  },
+});
+
+// The approved recipes, as approved, for building the main page and their pages
+export const published = query({
+  args: {},
+  returns: v.array(v.object({
+    slug: v.string(),
+    title: v.string(),
+    tags: v.array(v.string()),
+    steps: v.array(step),
+    imageUrl: v.union(v.string(), v.null()),
+    at: v.number(),
+    author: v.object({ name: v.string(), profileId: v.string() }),
+  })),
+  handler: async (ctx) => {
+    const rows = await ctx.db.query('recipes').withIndex('by_status', (q) => q.eq('status', 'public')).take(1000);
+    return await Promise.all(rows.filter((r) => r.published).map(async (r) => {
+      const p = r.published!;
+      const author = await ctx.db.get('users', r.authorId);
+      return {
+        slug: r.slug,
+        title: p.title,
+        tags: p.tags,
+        steps: p.steps,
+        imageUrl: p.imageId ? await ctx.storage.getUrl(p.imageId) : null,
+        at: p.at,
+        author: { name: author?.name ?? '', profileId: author?.profileId ?? '' },
+      };
+    }));
+  },
+});

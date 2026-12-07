@@ -1,0 +1,46 @@
+/* The recipe table (src/lib/table.ts). Global, because user recipe pages draw it in the browser. */
+.frame { width: fit-content; max-width: 100%; }
+.frame > .scroll { overflow-x: auto; }
+/* A scrollbar that is always visible, also where the system hides it until you scroll */
+@media (hover: hover) and (pointer: fine) {
+  .frame > .scroll { cursor: grab; }
+  .frame > .scroll.dragging { cursor: grabbing; user-select: none; }
+  .frame > .scroll::-webkit-scrollbar { height: 12px; }
+  .frame > .scroll::-webkit-scrollbar-track { background: #f1ebe1; }
+  .frame > .scroll::-webkit-scrollbar-thumb { background: #a8998a; border: 3px solid #f1ebe1; border-radius: 6px; }
+}
+/* Firefox only: Chrome would drop the styles above if it saw these */
+@supports (-moz-appearance: none) {
+  .frame > .scroll { scrollbar-width: auto; scrollbar-color: #a8998a #f1ebe1; }
+}
+.recipe-table { background: #fff; border-collapse: separate; border-spacing: 0; }
+.recipe-table th, .recipe-table td { border-bottom: 1px solid #bbb; border-left: 1px solid #bbb; padding: .6rem; vertical-align: middle; }
+.recipe-table td { min-width: 6.5rem; text-align: center; }
+/* The ink frame draws the table's outer edge */
+.recipe-table tbody tr:last-child > * { border-bottom-color: transparent; }
+.recipe-table .empty { border-bottom-color: #e6e6e6; }
+/* No vertical line between two empty cells; keep the edge next to a step */
+.recipe-table .empty.open { border-left: 0; }
+.recipe-table .step { background: #f7efe2; font-weight: 700; }
+.recipe-table .ing { position: sticky; right: 0; background: #fff; text-align: right; font-weight: 400; min-width: 8rem; max-width: 10rem; z-index: 1; }
+.recipe-table thead th { font-weight: 700; }
+.cooking .recipe-table .step { cursor: pointer; }
+.recipe-table .step.active { background: #f3c969; font-weight: 700; }
+.recipe-table thead th.active { background: #f3c969; }
+.recipe-table .ing.added { background: #fbe7b5; font-weight: 700; }
+.recipe-table .ing.earlier { background: #fdf6e3; }
+@media screen and (max-width: 36rem) {
+  .recipe-table th, .recipe-table td { padding: .45rem; font-size: .9rem; }
+  .recipe-table td { min-width: 5.5rem; }
+  .recipe-table .ing { min-width: 6.5rem; max-width: 7.5rem; }
+}
+
+@media print {
+  .recipe-table, .recipe-table th, .recipe-table td, .recipe-table .step { background: #fff !important; }
+  .frame > .scroll { overflow: visible; }
+  .recipe-table { width: 100%; font-size: 9.5pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .recipe-table th, .recipe-table td { padding: 1.5mm; }
+  .recipe-table td { min-width: 0; }
+  .recipe-table .ing { position: static; min-width: 28mm; }
+  .recipe-table tr { break-inside: avoid; }
+}

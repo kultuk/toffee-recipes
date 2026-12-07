@@ -1,14 +1,26 @@
 ---
 // Logo and site name. On the main page the name is the page's h1;
-// elsewhere both are one link back to the main page.
+// elsewhere both are one link back to the main page. With `owner`, the logo alone links home
+// and an empty h1 (.name) takes the site name's place, for the page to fill with a user's name.
 import { Image } from 'astro:assets';
 import logo from '../images/logo.png';
-interface Props { link?: boolean }
-const { link = false } = Astro.props;
+interface Props { link?: boolean; owner?: boolean }
+const { link = false, owner = false } = Astro.props;
 const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
-<header class:list={["site", { "no-print": link }]}>
-  {link ? (
+<header class:list={["site", { "no-print": link || owner }]}>
+  <nav class="account no-print" aria-label="חשבון">
+    <a class="mine" href={`${home}u/`}>המתכונים שלי</a>
+    <a class="admin" href={`${home}admin/`} hidden>ניהול</a>
+    <button type="button" class="signout" hidden>התנתקות</button>
+    <a class="signin" href={`${home}signin/`} hidden>התחברות</a>
+  </nav>
+  {owner ? (
+    <>
+      <a href={home} aria-label="המתכונים של טופי"><Image class="logo" src={logo} alt="" width={240} loading="eager" /></a>
+      <h1 class="name"></h1>
+    </>
+  ) : link ? (
     <a href={home}>
       <Image class="logo" src={logo} alt="" width={240} loading="eager" />
       <span class="name">המתכונים של טופי</span>
@@ -22,8 +34,39 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   <slot />
 </header>
 
+<script>
+  // Who is signed in, from what the islands remember (src/islands/backend.tsx); the backend still decides
+  const nav = document.querySelector<HTMLElement>('.site .account')!;
+  const part = (s: string) => nav.querySelector<HTMLElement>(s)!;
+  const me = localStorage.getItem('toffee.profileId');
+  const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+  if (me) {
+    part('.mine').setAttribute('href', `${base}u/?id=${encodeURIComponent(me)}`);
+    part('.admin').hidden = !localStorage.getItem('toffee.admin');
+    part('.signout').hidden = false;
+  } else {
+    part('.mine').hidden = true;
+    part('.signin').hidden = false;
+  }
+  // Sign in with Google and come back to this page
+  part('.signin').addEventListener('click', (e) => {
+    e.preventDefault();
+    location.href = `${base}signin/?${new URLSearchParams({ back: location.pathname + location.search, t: String(Date.now()) })}`;
+  });
+  part('.signout').addEventListener('click', async () => {
+    part('.signout').setAttribute('disabled', '');
+    const { signOut } = await import('../lib/api');
+    await signOut().catch(() => {});
+    location.reload();
+  });
+</script>
+
 <style>
-  .site { text-align: center; padding: 1.5rem 0 1rem; }
+  .site { position: relative; text-align: center; padding: 1.5rem 0 1rem; }
+  /* The reader's own page, managing, and signing in or out; top left, away from the logo */
+  .account { position: absolute; top: .25rem; left: 0; display: flex; gap: .75rem; font-size: .9rem; }
+  .account a, .account button { color: #8a4b08; text-decoration: underline; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+  .account [hidden] { display: none; }
   a { display: inline-block; text-decoration: none; }
   .logo { display: block; width: 7.5rem; height: auto; margin: 0 auto .25rem; }
   .name { display: block; margin: 0; font: 700 3.5rem/1.2 'Toffee', 'Amatic SC', David, serif; color: var(--ink); }

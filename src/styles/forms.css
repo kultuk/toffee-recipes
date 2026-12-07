@@ -1,0 +1,83 @@
+/* Pages with forms: sign-in, the recipe editor */
+.message { text-align: center; margin: 3rem 1rem; font-size: 1.15rem; }
+.account { text-align: center; color: #7a6a5c; font-size: .9rem; margin: 0 0 1rem; }
+.signin { max-width: 26rem; margin: 2rem auto; padding: 1.5rem; background: #fff; text-align: center; }
+.signin h1 { margin-top: 0; }
+.editor { max-width: 40rem; margin: 0 auto; display: grid; gap: 1rem; }
+main h1 { text-align: center; }
+.field { display: grid; gap: .35rem; }
+.field > span { font-weight: 700; }
+.editor input:not([type='file']), .editor textarea {
+  font: inherit; padding: .5rem .6rem; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: inherit; width: 100%; box-sizing: border-box;
+}
+.editor textarea { resize: vertical; }
+.row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.row > input { flex: 1; min-width: 0; }
+.editor button, .signin button, label.button { font: inherit; padding: .5rem 1.25rem; cursor: pointer; }
+label.button { display: inline-block; background: #fff; }
+button.small { padding: .2rem .6rem; font-family: system-ui, sans-serif; }
+button.primary { background: #6b2f14; color: #fff; }
+button.danger { color: #b3261e; }
+button.link { background: none; border: 0; padding: .25rem 0; color: #8a4b08; text-decoration: underline; cursor: pointer; font: inherit; justify-self: start; }
+button:disabled { opacity: .45; cursor: default; }
+.preview { display: block; max-width: 100%; max-height: 16rem; object-fit: cover; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.step-card { background: #fff; padding: 1rem; display: grid; gap: .75rem; }
+.step-head { display: flex; justify-content: space-between; align-items: center; }
+.note { color: #7a6a5c; font-size: .9rem; margin: 0; }
+.error { color: #b3261e; font-weight: 700; margin: 0; }
+.actions { margin-top: .5rem; }
+.editor h2 { margin: .5rem 0 0; }
+.mine-box { max-width: 40rem; margin: 0 auto 1.5rem; padding: 1rem 1.25rem; background: #fff; }
+.mine-box p { margin: 0 0 .75rem; }
+.mine-box input { font: inherit; padding: .4rem .6rem; border: 2px solid var(--ink); border-radius: 0; flex: 1; min-width: 0; }
+.mine-box button { font: inherit; padding: .4rem 1rem; cursor: pointer; }
+.button-link { display: inline-block; padding: .45rem 1.1rem; background: #fff; color: var(--ink); text-decoration: none; }
+.button-link.primary { background: #6b2f14; color: #fff; }
+.new-recipe { text-align: center; margin: 0 0 1.5rem; }
+.admin-section { margin-bottom: 2rem; }
+
+.danger-zone { text-align: center; margin-top: 3rem; font-size: .9rem; color: #7a6a5c; }
+button.link.danger { color: #b3261e; }
+.reports { list-style: none; margin: 0 auto; padding: 0; max-width: 40rem; display: grid; gap: 1rem; }
+.reports .report { background: #fff; padding: 1rem; }
+.reports p { margin: 0 0 .5rem; }
+.reports blockquote { margin: 0 0 .75rem; padding: .5rem .75rem; background: #fbf6ee; white-space: pre-wrap; }
+
+.tabs { display: flex; justify-content: center; gap: .5rem; margin: 0 0 1.5rem; }
+.tabs button { font: inherit; padding: .4rem 1.2rem; cursor: pointer; }
+.tabs button[aria-selected='true'] { background: #6b2f14; color: #fff; }
+.users-scroll { overflow-x: auto; }
+.users { margin: 0 auto; border-collapse: collapse; background: #fff; font-size: .9rem; }
+.users th, .users td { padding: .5rem .75rem; border-bottom: 1px solid #e6e6e6; text-align: right; white-space: nowrap; }
+.users .email { text-align: left; color: #7a6a5c; }
+.users tr.blocked td { color: #a8998a; }
+.space { text-align: center; margin: -.75rem 0 1.5rem; color: #7a6a5c; }
+.space p { margin: 0 0 .5rem; }
+.space .status-note { color: #6b2f14; }
+.tag-input { position: relative; }
+.chips-box { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; padding: .35rem; border: 2px solid var(--ink); background: #fff; }
+.chips-box .chip { display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .3rem .15rem .7rem; border-radius: 999px; background: #f3e6d0; color: #6b2f14; font-size: .95rem; }
+.chips-box .chip button { border: 0; background: none; padding: 0 .3rem; font: 700 .8rem/1 system-ui, sans-serif; color: inherit; cursor: pointer; }
+.editor .chips-box input { flex: 1; min-width: 8rem; border: 0; padding: .25rem; }
+.editor .chips-box input:focus { outline: none; }
+.chips-box:focus-within { outline: 2px solid #c8794a; outline-offset: 1px; }
+.tag-options { position: absolute; z-index: 5; inset-inline: 0; top: calc(100% + .25rem); margin: 0; padding: .25rem 0; list-style: none; background: #fff; max-height: 14rem; overflow-y: auto; }
+.tag-options li { padding: .45rem .75rem; cursor: pointer; }
+.tag-options li[aria-selected='true'], .tag-options li:hover { background: #f7efe2; }
+
+/* "עריכת פרטים" on the user's page: a floating form */
+.settings-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; border: 0; padding: 1.25rem 1.5rem; width: min(26rem, calc(100vw - 2rem)); box-sizing: border-box; background: #fff; overflow: visible; }
+.settings-dialog::backdrop { background: rgb(0 0 0 / .35); }
+.settings-dialog form { display: grid; gap: 1.1rem; }
+.settings-dialog h2 { margin: 0; text-align: center; }
+.settings-dialog input:not([type='checkbox']) { font: inherit; padding: .5rem .6rem; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: inherit; width: 100%; box-sizing: border-box; }
+.settings-dialog .row { justify-content: center; }
+.settings-dialog button { font: inherit; padding: .5rem 1.25rem; cursor: pointer; }
+.switch { display: flex; gap: .75rem; align-items: center; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch .track { flex: none; position: relative; width: 2.75rem; height: 1.5rem; border: 2px solid var(--ink); border-radius: 1rem; background: #eee3d3; transition: background .15s; }
+.switch .track::after { content: ''; position: absolute; top: .15rem; right: .15rem; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--ink); transition: transform .15s; }
+.switch input:checked + .track { background: #6b2f14; }
+.switch input:checked + .track::after { background: #fff; transform: translateX(-1.25rem); }
+.switch input:focus-visible + .track { outline: 2px solid #8a4b08; outline-offset: 2px; }

@@ -1,0 +1,142 @@
+---
+// The body of a recipe page: title, tags, photo, controls, table, cooking bar and cards.
+// Built recipe pages pass everything; pages drawn in the browser (user recipes) pass nothing
+// and fill it in before calling initRecipePage() (src/lib/recipePage.ts).
+import { Image } from 'astro:assets';
+import RecipeTable from './RecipeTable.astro';
+import type { Step } from '../lib/table';
+import '../styles/table.css';
+interface Props { id?: string; title?: string; tags?: string[]; image?: ImageMetadata; imageUrl?: string | null; steps?: Step[]; hasVegan?: boolean }
+const { id, title, tags = [], image, imageUrl, steps, hasVegan = false } = Astro.props;
+const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+  <h1>{title}</h1>
+  <p class="tags no-print">{tags.map((t) => <a href={`${home}?tag=${encodeURIComponent(t)}`}>{t}</a>)}</p>
+  <slot name="byline" />
+  {image && <div class="hero ink no-print"><Image src={image} alt={title} width={1280} height={840} loading="eager" /></div>}
+  {imageUrl && <div class="hero ink no-print"><img src={imageUrl} alt={title} loading="eager" /></div>}
+  <slot name="hero" />
+  <p class="tools">
+    <button type="button" id="cook" class="ink no-print" aria-pressed="false">מצב בישול</button>
+    {(hasVegan || !steps) && <button type="button" id="vegan" class="ink no-print" aria-pressed="false" hidden={!hasVegan}>לטבען את המתכון</button>}
+    <button type="button" class="icon ink heart no-print" id="fav" data-recipe={id} aria-pressed="false" aria-label="הוספה למועדפים" title="הוספה למועדפים">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.7 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.9 1.2-1.8 2.8-2.9 4.8-2.9 3.6 0 5.5 3.5 4.4 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/></svg>
+    </button>
+    <select id="factor" class="no-print" autocomplete="off" aria-label="הכפלת כמויות">
+      <option value="1" selected hidden>הכפלה</option>
+      {[0.5, 1, 2, 3, 4, 5].map((n) => <option value={n}>×{n}</option>)}
+    </select>
+  </p>
+  <div class="hint no-print" hidden>
+    <span>אפשר לגלול את הטבלה לצדדים</span>
+    <button type="button" class="arrow ink" id="back" aria-label="לשלבים הקודמים" title="לשלבים הקודמים">→</button>
+    <button type="button" class="arrow ink" id="fwd" aria-label="לשלבים הבאים" title="לשלבים הבאים">←</button>
+  </div>
+  {steps ? <RecipeTable steps={steps} /> : <div id="table-slot"></div>}
+  <div id="bar" class="ink no-print" hidden>
+    <p aria-live="polite"><strong id="bar-title"></strong> <span id="bar-text"></span></p>
+    <ul id="bar-list"></ul>
+    <button type="button" class="ink" id="prev">הקודם</button>
+    <button type="button" class="ink" id="next">הבא</button>
+    <button type="button" class="ink icon" id="full" aria-label="מסך מלא" title="מסך מלא">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+  </div>
+  <div id="cards" class="no-print" role="dialog" aria-modal="true" aria-label={`${title ?? ''}: מצב בישול`} hidden>
+    <div class="track"></div>
+  </div>
+  <p class="no-print actions">
+    <button type="button" class="icon ink" onclick="window.print()" aria-label="הדפסה" title="הדפסה">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
+    </button>
+    <button type="button" class="icon ink" id="share" aria-label="שיתוף" title="שיתוף">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+    </button>
+  </p>
+
+<style is:global>
+  .report-line { text-align: center; margin: 2rem 0 0; font-size: .85rem; }
+  .report-line .link { background: none; border: 0; padding: 0; color: #7a6a5c; text-decoration: underline; cursor: pointer; font: inherit; }
+  .report-line .link:disabled { text-decoration: none; cursor: default; opacity: 1; }
+  .export { position: fixed; top: 0; left: 0; width: 1100px; visibility: hidden; }
+  .export .scroll { overflow: visible; }
+  .export table { width: 100%; }
+  .export th, .export td { padding: 10px !important; font-size: 16px !important; min-width: 0 !important; }
+  .export .ing { position: static !important; width: 200px; max-width: none !important; }
+  main > h1 { margin: .5rem 0 .25rem; text-align: center; }
+  main > .tags { margin-top: 0; justify-content: center; }
+  .hero { width: 100%; max-width: 36rem; margin-inline: auto; }
+  .hero img { display: block; width: 100%; height: auto; aspect-ratio: 32 / 21; object-fit: cover; }
+  .tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+  .tools select { margin-inline-start: auto; } /* quantity on the left, with the heart */
+  .tools .heart { margin-inline-start: auto; width: 2.5rem; height: 2.5rem; }
+  .tools .heart + select { margin-inline-start: 0; }
+  .hint { display: flex; align-items: center; gap: .5rem; font-size: .85rem; color: #7a6a5c; margin-bottom: .5rem; }
+  .hint[hidden] { display: none; }
+  .hint span { margin-inline-end: auto; }
+  .hint .arrow { font: 700 1.2rem/1 system-ui, sans-serif; width: 2.5rem; height: 2rem; cursor: pointer; }
+  #bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; margin-top: .75rem; background: #6b2f14; color: #fff; }
+  #bar[hidden] { display: none; }
+  #bar p { font-weight: 700; flex-basis: 100%; margin: 0; font-size: 1.15rem; }
+  #bar button { flex: 1; }
+  #bar button.icon { flex: none; width: 2.6rem; height: auto; color: var(--ink); }
+  #cards { position: fixed; inset: 0; z-index: 10; background: #fbf6ee; outline: none; }
+  #cards[hidden] { display: none; }
+  .cards-open, .cards-open body { overflow: hidden; }
+  #cards .track { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+  #cards .track::-webkit-scrollbar { display: none; }
+  #cards .card { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; box-sizing: border-box; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #cards .panel { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: 4.5rem 1.5rem 1.5rem; background: #fff; }
+  #cards .new { list-style: none; margin: 0 auto; padding: 0; width: fit-content; max-width: 100%; display: grid; gap: .35rem; font-size: clamp(1.15rem, 4.5vw, 1.5rem); }
+  #cards .new label { display: flex; align-items: center; gap: .6rem; padding: .2rem 0; cursor: pointer; }
+  #cards .new input { flex: none; width: 1.4em; height: 1.4em; margin: 0; accent-color: #6b2f14; cursor: pointer; }
+  #cards .new input:checked + span { text-decoration: line-through; color: #a8998a; }
+  #cards .do { flex: 1; display: flex; align-items: center; justify-content: center; margin: 1rem 0; text-align: center; font-weight: 700; font-size: clamp(2rem, 8.5vw, 3.5rem); line-height: 1.35; }
+  .timer { display: flex; align-items: center; justify-content: center; gap: .5rem; flex-wrap: wrap; }
+  .timer .time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 4.5ch; text-align: center; }
+  .timer button { padding: .4rem 1rem; }
+  .timer .reset { padding: .4rem .7rem; font-family: system-ui, sans-serif; }
+  .timer.running .go { background: #6b2f14; color: #fff; }
+  .timer.done .time { color: #b3261e; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  #bar-list { flex-basis: 100%; margin: 0; padding-inline-start: 1.25rem; font-size: 1.05rem; }
+  #bar-list:empty { display: none; }
+  #cards .timer { margin-bottom: 1.5rem; }
+  #cards .timer .time { font-size: clamp(2rem, 9vw, 3.5rem); flex-basis: 100%; }
+  #cards .timer button { font-size: 1.15rem; }
+  #cards .count { margin: 0; text-align: center; font: 700 clamp(1.6rem, 5vw, 2.25rem)/1.2 'Toffee', 'Amatic SC', David, serif; color: #7a6a5c; }
+  /* On each card, so it moves with it */
+  #cards .close { position: absolute; top: .85rem; left: .85rem; z-index: 3; width: 2.75rem; height: 2.75rem; padding: 0; font: 700 1.2rem/1 system-ui, sans-serif; cursor: pointer; }
+  /* Wide screens: a card the size of a large phone in the middle, over the faded page (no real full screen) */
+  @media (min-width: 48rem) {
+    #cards { background: rgb(251 246 238 / .85); }
+    #cards .card { display: flex; align-items: center; justify-content: center; }
+    #cards .panel { width: 36rem; height: min(100%, 44rem); }
+  }
+  button:disabled { opacity: .45; cursor: default; }
+  .tags { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .tags a { font-size: .85rem; padding: .15rem .75rem; border-radius: 999px; background: #f3e6d0; color: #6b2f14; text-decoration: none; }
+  .tools button[aria-pressed='true'] { background: #6b2f14; color: #fff; }
+  .tools button.heart[aria-pressed='true'] { background: #fff; }
+  select { font: inherit; padding: .25rem .5rem; border: 2.5px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); }
+  button { font: inherit; padding: .5rem 1.25rem; cursor: pointer; }
+  .actions { display: flex; gap: .5rem; }
+  button.icon { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; }
+  button.icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  button.heart[aria-pressed='true'] svg { fill: #c0392b; stroke: #c0392b; }
+  .fav-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; border: 0; padding: 1.25rem 1.5rem; max-width: min(22rem, calc(100vw - 2rem)); background: #fff; text-align: center; overflow: visible; }
+  .fav-dialog::backdrop { background: rgb(0 0 0 / .35); }
+  .fav-dialog p { margin: 0 0 1rem; font-size: 1.05rem; }
+  .fav-dialog .row { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin: 0; }
+  .fav-dialog .row > * { padding: .5rem 1rem; font: inherit; text-decoration: none; cursor: pointer; }
+  .fav-dialog .primary { background: #6b2f14; color: #fff; }
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print {
+    .no-print, #bar { display: none !important; }
+    .step.active, thead th.active { background: #fff !important; }
+    thead th.active { background: #fff !important; font-weight: 700 !important; }
+    .ing.added, .ing.earlier { background: #fff !important; font-weight: 400 !important; }
+    main { max-width: none; padding: 0; }
+    h1 { margin: 0 0 4mm; }
+  }
+</style>

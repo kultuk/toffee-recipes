@@ -1,0 +1,70 @@
+---
+// A user's recipe, by link (/r/?id=…). Drawn in the browser from the backend, then the same
+// script as the built recipe pages runs on it. Not indexed: these recipes are not public.
+import Base from '../../layouts/Base.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import RecipeBody from '../../components/RecipeBody.astro';
+---
+<Base title="מתכון | המתכונים של טופי" noindex>
+  <SiteHeader link />
+  <p id="loading" class="message">טוען את המתכון…</p>
+  <div id="recipe" hidden>
+    <RecipeBody>
+      <p slot="byline" class="byline no-print">
+        מתכון של <a id="author"></a><span id="mine" hidden> · <a id="edit">עריכה</a></span>
+      </p>
+      <p slot="byline" id="hidden-note" class="hidden-note no-print" hidden>המתכון מוסתר: רק הכותב/ת ומנהלי האתר רואים אותו.</p>
+      <div slot="hero" id="hero" class="hero ink no-print" hidden><img alt="" /></div>
+    </RecipeBody>
+    <p class="report-line no-print"><button type="button" class="link" id="report">דיווח על המתכון</button></p>
+  </div>
+  <script>
+    import { getRecipe, profileUrl, editUrl } from '../../lib/api';
+    import { tableHtml } from '../../lib/table';
+    import { initRecipePage } from '../../lib/recipePage';
+    import { enableReport } from '../../lib/report';
+    import { enableFavorite } from '../../lib/favorite';
+
+    const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+    const loading = $('#loading');
+    const slug = new URLSearchParams(location.search).get('id');
+
+    async function load() {
+      const r = slug ? await getRecipe(slug) : null;
+      if (!r) { loading.textContent = 'המתכון לא נמצא. אולי הקישור שגוי, או שהמתכון נמחק.'; return; }
+      document.title = `${r.title} | המתכונים של טופי`;
+      $('#recipe h1').textContent = r.title;
+      $('#recipe .tags').replaceChildren(...r.tags.map((t) => Object.assign(document.createElement('span'), { textContent: t })));
+      $<HTMLAnchorElement>('#author').textContent = r.author.name;
+      $<HTMLAnchorElement>('#author').href = profileUrl(r.author.profileId);
+      if (localStorage.getItem('toffee.profileId') === r.author.profileId) {
+        $<HTMLAnchorElement>('#edit').href = editUrl(r.slug);
+        $('#mine').hidden = false;
+      }
+      if (r.status === 'hidden') $('#hidden-note').hidden = false;
+      if (r.imageUrl) {
+        Object.assign($<HTMLImageElement>('#hero img'), { src: r.imageUrl, alt: r.title });
+        $('#hero').hidden = false;
+      }
+      const vegan = r.steps.some((s) => [s.do, ...s.add].some((a) => typeof a !== 'string' && a.vegan));
+      if (vegan) $('#vegan').hidden = false; else $('#vegan').remove();
+      $('#cards').setAttribute('aria-label', `${r.title}: מצב בישול`);
+      $('#table-slot').outerHTML = tableHtml(r.steps);
+      loading.remove();
+      $('#recipe').hidden = false;
+      initRecipePage();
+      enableReport($<HTMLButtonElement>('#report'), r.slug);
+      enableFavorite($<HTMLButtonElement>('#fav'), r.slug);
+    }
+    load().catch(() => { loading.textContent = 'לא הצלחנו לטעון את המתכון. בדקו את החיבור ונסו שוב.'; });
+  </script>
+</Base>
+
+<style is:global>
+  .message { text-align: center; margin: 3rem 1rem; font-size: 1.15rem; }
+  .byline { text-align: center; margin: 0 0 1rem; color: #7a6a5c; }
+  .hidden-note { text-align: center; margin: -.5rem auto 1rem; padding: .4rem .9rem; width: fit-content; border-radius: 999px; background: #f6dcd6; color: #8a2a1a; font-size: .9rem; }
+  #recipe .tags span { font-size: .85rem; padding: .15rem .75rem; border-radius: 999px; background: #f3e6d0; color: #6b2f14; }
+  #recipe > h1 { margin: .5rem 0 .25rem; text-align: center; }
+  #recipe > .tags { margin-top: 0; justify-content: center; }
+</style>

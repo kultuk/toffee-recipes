@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+# One deploy at a time: approving several recipes in a row queues the rebuilds
+concurrency:
+  group: pages
+  cancel-in-progress: false
 permissions:
   contents: read
   pages: write
@@ -10,6 +14,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # The production Convex deployment (repository variable), for user recipes
+      CONVEX_URL: ${{ vars.CONVEX_URL }}
     steps:
       - uses: actions/checkout@v7
       - uses: withastro/action@v6

@@ -1,0 +1,30 @@
+/* Recipe cards for user pages (profile, המתכונים שלי), like the main page's */
+.recipe-cards { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.recipe-cards > li { display: flex; flex-direction: column; background: #fff; }
+.recipe-cards .card-link { display: block; flex: 1; overflow: hidden; text-decoration: none; color: inherit; transition: transform .15s; }
+.recipe-cards .card-link:hover, .recipe-cards .card-link:focus-visible { transform: translateY(-3px); }
+.recipe-cards .photo { display: flex; align-items: center; justify-content: center; width: 100%; height: auto; aspect-ratio: 32 / 21; object-fit: cover; font: 700 6rem 'Amatic SC', David, serif; color: rgb(255 255 255 / .9); }
+.recipe-cards .text { padding: .75rem 1rem 1rem; }
+.recipe-cards h2 { margin: 0; font-size: 2rem; }
+.recipe-cards .text p { margin: .25rem 0 0; font-size: .9rem; color: #7a6a5c; }
+.recipe-cards .tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+.recipe-cards .tags span { font-size: .8rem; padding: .1rem .6rem; border-radius: 999px; background: #f7efe2; color: #6b2f14; }
+.recipe-cards .status { display: inline-block; margin-top: .5rem; font-size: .8rem; font-weight: 700; padding: .1rem .6rem; background: #f3e6d0; color: #6b2f14; }
+.recipe-cards .status.public { background: #dcefd8; color: #23561c; }
+.recipe-cards .status.hidden { background: #f6d9d6; color: #8c1d16; }
+.recipe-cards .card-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0 1rem 1rem; }
+.recipe-cards .card-actions a, .recipe-cards .card-actions button { font: inherit; font-size: .9rem; padding: .3rem .8rem; cursor: pointer; text-decoration: none; color: var(--ink); background: #fff; }
+.page-title { text-align: center; margin: .5rem 0 .25rem; }
+.page-sub { text-align: center; color: #7a6a5c; margin: 0 0 1.5rem; }
+.recipe-cards .status-note { margin-top: .4rem !important; font-size: .85rem; color: #6b2f14 !important; }
+.favorites { margin-top: 2.5rem; }
+.favorites .message { margin: 1rem; font-size: 1rem; color: #7a6a5c; }
+
+/* The heart with how many people favourite a recipe, on the photo's corner (main page and user pages) */
+.fav-count {
+  position: absolute; top: .6rem; left: .6rem; z-index: 1; display: inline-flex; align-items: center; gap: .25rem;
+  padding: .15rem .55rem .15rem .45rem; border-radius: 999px; background: #fff; color: var(--ink);
+  font: 700 .9rem/1.3 system-ui, sans-serif; box-shadow: 0 1px 3px rgb(0 0 0 / .25);
+}
+.fav-count svg { width: 1rem; height: 1rem; fill: #c0392b; }
+.recipe-cards .card-link { position: relative; }

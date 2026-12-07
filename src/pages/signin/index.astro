@@ -1,0 +1,11 @@
+---
+// Sign in from a recipe's heart, then back to the recipe (src/islands/FavoriteSignIn.tsx)
+import Base from '../../layouts/Base.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import FavoriteSignIn from '../../islands/FavoriteSignIn';
+import '../../styles/forms.css';
+---
+<Base title="התחברות | המתכונים של טופי" noindex>
+  <SiteHeader link />
+  <FavoriteSignIn client:only="react" />
+</Base>
