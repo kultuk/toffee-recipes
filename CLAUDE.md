@@ -126,10 +126,8 @@ Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before wri
   `src/lib/favCount.ts` (main page script) and `FavCount` in `UserPage.tsx`.
 - `CONVEX_URL` comes from `.env.local` locally (see `astro.config.mjs`); the GitHub build needs it set.
 - The deploy workflow reads `CONVEX_URL` from the repository variable `vars.CONVEX_URL`.
-- Deployment env: `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` (one Google OAuth client for dev and
-  production), `SITE_ORIGINS` (where sign-in may return, comma-separated), `GITHUB_TOKEN` (production).
-- Deployments: dev `rugged-cricket-284` (`.env.local`), production `ideal-caiman-338` (eu-west-1, free plan;
-  `npx convex deploy`, `--prod` for env/run). Production details and token renewal: `TESTING.md`.
+- Deployments, their env variables and production setup: `PRIVATE.md` (local, gitignored; the repository
+  is public, so keep such details out of committed files).
 
 <!-- convex-ai-start -->
 

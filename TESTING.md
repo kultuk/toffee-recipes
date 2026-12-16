@@ -81,14 +81,6 @@ Each user has room for 50 recipes. When it's full, they can ask for more, and ea
 - [ ] Limits: 10 new recipes at once, then 20 a day per user; 5 suggestions at once, then 10 a day. OK? (Reports: past 5 an hour for one recipe, or 100 an hour site-wide, extra reports are dropped quietly; the reader still sees "תודה".)
 - [ ] Stage 4 in `PLAN.md` (moving your own YAML recipes into the database) is not done. I suggest skipping it: your recipes keep working as they are, and the main page already mixes yours with approved user recipes. Do you want it anyway?
 
-# Production (live since 2026-12-16)
+# Production
 
-- Convex production deployment `ideal-caiman-338`, Europe (Ireland), on the free plan (hard limits, never billed; keep the team on Free, not Starter). Dashboard: https://dashboard.convex.dev/d/ideal-caiman-338
-- Env on production: `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` (same Google client as dev), `SITE_ORIGINS=https://kultuk.github.io`, `GITHUB_TOKEN`.
-- Google client redirect URIs: the dev one and `https://ideal-caiman-338.eu-west-1.convex.site/oauth/google/callback`.
-- GitHub repository variable `CONVEX_URL=https://ideal-caiman-338.eu-west-1.convex.cloud`.
-- `GITHUB_TOKEN` is a fine-grained token (kultuk/toffee-recipes only, "Actions: Read and write") with an expiry. When it expires, approved recipes reach the main page only at the next publish: make a new one at https://github.com/settings/personal-access-tokens/new and run, from a terminal outside this app, `npx convex env set --prod GITHUB_TOKEN <token>`.
-- Push Convex code to production with `npx convex deploy`; the site itself publishes on push to `main`.
-- The owner's account is the manager (`npx convex run --prod users:setAdmin '{"profileId":"…"}'`).
-- Your recipes and the test user on the development database stay there; production started empty.
-- Not checked yet: the automatic rebuild after the first approval (a new run should appear at https://github.com/kultuk/toffee-recipes/actions).
+Live since 2026-12-16. Deployment names, variables and token renewal are in `PRIVATE.md`, a local file that is not in git.
