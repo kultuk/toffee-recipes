@@ -81,28 +81,14 @@ Each user has room for 50 recipes. When it's full, they can ask for more, and ea
 - [ ] Limits: 10 new recipes at once, then 20 a day per user; 5 suggestions at once, then 10 a day. OK? (Reports: past 5 an hour for one recipe, or 100 an hour site-wide, extra reports are dropped quietly; the reader still sees "תודה".)
 - [ ] Stage 4 in `PLAN.md` (moving your own YAML recipes into the database) is not done. I suggest skipping it: your recipes keep working as they are, and the main page already mixes yours with approved user recipes. Do you want it anyway?
 
-# Going live (needs you)
+# Production (live since 2026-12-16)
 
-Nothing is committed or published yet. When the checks above look good, these steps put it on the real site.
-Steps marked "me" I can do once you say so; the rest need your accounts.
-
-1. **Me:** create the production Convex deployment (`npx convex deploy`). It gets its own address, like `https://<name>.convex.cloud`, and an empty database.
-2. **You, in Google Cloud Console** (Clients → your client): add a second authorized redirect URI, `https://<prod-name>.convex.site/oauth/google/callback`. I'll give you the exact address after step 1.
-3. **You, in a terminal outside this app** (so the secret stays out of the chat): set the Google client on production:
-   ```bash
-   npx convex env set --prod AUTH_GOOGLE_CLIENT_ID <client id>
-   ```
-   ```bash
-   npx convex env set --prod AUTH_GOOGLE_CLIENT_SECRET <client secret>
-   ```
-4. **Me:** set `SITE_ORIGINS` on production to `https://kultuk.github.io`, so sign-in may return to the site.
-5. **You, on GitHub** (repository kultuk/toffee-recipes → Settings → Secrets and variables → Actions → Variables): add a variable `CONVEX_URL` with the production address from step 1. The site build reads it.
-6. **You, on GitHub**, for the automatic rebuild after approving: create a fine-grained personal access token (Settings → Developer settings → Fine-grained tokens) for the repository kultuk/toffee-recipes only, with permission "Actions: Read and write". Then set it on production, from a terminal outside this app:
-   ```bash
-   npx convex env set --prod GITHUB_TOKEN <token>
-   ```
-   Without it everything works, but an approved recipe reaches the main page only at the next publish.
-7. **Me:** commit and push; GitHub builds and publishes the site.
-8. **You:** sign in on the live site once. **Me:** make that account the manager (`npx convex run --prod users:setAdmin`).
-
-Your recipes and the test user on the development database stay there; production starts empty.
+- Convex production deployment `ideal-caiman-338`, Europe (Ireland), on the free plan (hard limits, never billed; keep the team on Free, not Starter). Dashboard: https://dashboard.convex.dev/d/ideal-caiman-338
+- Env on production: `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` (same Google client as dev), `SITE_ORIGINS=https://kultuk.github.io`, `GITHUB_TOKEN`.
+- Google client redirect URIs: the dev one and `https://ideal-caiman-338.eu-west-1.convex.site/oauth/google/callback`.
+- GitHub repository variable `CONVEX_URL=https://ideal-caiman-338.eu-west-1.convex.cloud`.
+- `GITHUB_TOKEN` is a fine-grained token (kultuk/toffee-recipes only, "Actions: Read and write") with an expiry. When it expires, approved recipes reach the main page only at the next publish: make a new one at https://github.com/settings/personal-access-tokens/new and run, from a terminal outside this app, `npx convex env set --prod GITHUB_TOKEN <token>`.
+- Push Convex code to production with `npx convex deploy`; the site itself publishes on push to `main`.
+- The owner's account is the manager (`npx convex run --prod users:setAdmin '{"profileId":"…"}'`).
+- Your recipes and the test user on the development database stay there; production started empty.
+- Not checked yet: the automatic rebuild after the first approval (a new run should appear at https://github.com/kultuk/toffee-recipes/actions).

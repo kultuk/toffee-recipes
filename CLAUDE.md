@@ -1,7 +1,7 @@
 # המתכונים של טופי
 
 Static recipe site (Astro), Hebrew and right-to-left. The owner's recipes are YAML files; user recipes
-(in progress, see `PLAN.md`) live in Convex.
+(see `PLAN.md`) live in Convex. Live since 2026-12-16.
 
 ## Commands
 - `npm install`
@@ -126,8 +126,10 @@ Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before wri
   `src/lib/favCount.ts` (main page script) and `FavCount` in `UserPage.tsx`.
 - `CONVEX_URL` comes from `.env.local` locally (see `astro.config.mjs`); the GitHub build needs it set.
 - The deploy workflow reads `CONVEX_URL` from the repository variable `vars.CONVEX_URL`.
-- Dev deployment env: `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` (placeholders until the owner
-  creates a Google OAuth client), `SITE_ORIGINS` (where sign-in may return, comma-separated).
+- Deployment env: `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` (one Google OAuth client for dev and
+  production), `SITE_ORIGINS` (where sign-in may return, comma-separated), `GITHUB_TOKEN` (production).
+- Deployments: dev `rugged-cricket-284` (`.env.local`), production `ideal-caiman-338` (eu-west-1, free plan;
+  `npx convex deploy`, `--prod` for env/run). Production details and token renewal: `TESTING.md`.
 
 <!-- convex-ai-start -->
 
