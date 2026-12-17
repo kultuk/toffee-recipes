@@ -91,3 +91,31 @@ async function backendQuery(req) {
     throw err;
   }
 }
+
+// Push notifications (convex/push.ts): { title, body, path }, path under the site's base
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data?.json() ?? {}; } catch { data = { body: event.data?.text() }; }
+  event.waitUntil(self.registration.showNotification(data.title || 'המתכונים של טופי', {
+    body: data.body || '',
+    icon: `${BASE}icon-192.png`,
+    lang: 'he',
+    dir: 'rtl',
+    data: { url: new URL(data.path || '', location.origin + BASE).href },
+  }));
+});
+
+// Tapping one opens its page: in a window of the site that is already open, or a new one
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || location.origin + BASE;
+  event.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = open.find((c) => new URL(c.url).origin === location.origin);
+    if (win) {
+      await win.focus();
+      return win.navigate(url).catch(() => self.clients.openWindow(url));
+    }
+    return self.clients.openWindow(url);
+  })());
+});

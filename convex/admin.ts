@@ -5,6 +5,7 @@ import type { Doc } from './_generated/dataModel';
 import { RECIPE_QUOTA_STEP, currentUser, deleteUserContent, quotaOf, recipeCount, signOutEverywhere } from './users';
 import { siteLimitsReached } from './limits';
 import { bySlug, dropImage, rebuildSoon } from './recipes';
+import { notify } from './push';
 
 async function requireAdmin(ctx: QueryCtx) {
   const user = await currentUser(ctx);
@@ -90,6 +91,11 @@ export const approve = mutation({
       published: { title: r.title, tags: r.tags, steps: r.steps, imageId: r.imageId, at: r.published?.at ?? Date.now() },
     });
     await rebuildSoon(ctx);
+    await notify(ctx, r.authorId, {
+      title: r.status === 'waiting' ? 'המתכון שלך אושר לעמוד הראשי' : 'השינויים במתכון שלך אושרו',
+      body: `${r.title}. הוא יופיע שם בעוד כמה דקות.`,
+      path: `r/?id=${r.slug}`,
+    }, (await requireAdmin(ctx))._id);
     return null;
   },
 });
@@ -104,6 +110,11 @@ export const reject = mutation({
     if (r.status === 'waiting') await ctx.db.patch('recipes', r._id, { status: 'link', note: why });
     else if (r.status === 'public' && r.changed) await ctx.db.patch('recipes', r._id, { changed: false, note: why });
     else throw new ConvexError('אין מה לדחות');
+    await notify(ctx, r.authorId, {
+      title: r.status === 'waiting' ? 'המתכון שלך לא אושר לעמוד הראשי' : 'השינויים במתכון שלך לא אושרו',
+      body: why ? `${r.title}: ${why}` : r.title,
+      path: 'u/',
+    }, (await requireAdmin(ctx))._id);
     return null;
   },
 });
@@ -254,13 +265,16 @@ export const answerSpaceRequest = mutation({
   args: { profileId: v.string(), approve: v.boolean() },
   returns: v.null(),
   handler: async (ctx, { profileId, approve }) => {
-    await requireAdmin(ctx);
+    const admin = await requireAdmin(ctx);
     const user = await ctx.db.query('users').withIndex('by_profileId', (q) => q.eq('profileId', profileId)).unique();
     if (!user || user.spaceRequestedAt === undefined) throw new ConvexError('אין בקשה');
     await ctx.db.patch('users', user._id, {
       spaceRequestedAt: undefined,
       ...(approve && { recipeQuota: quotaOf(user) + RECIPE_QUOTA_STEP }),
     });
+    await notify(ctx, user._id, approve
+      ? { title: 'קיבלת מקום למתכונים נוספים', body: `אפשר להוסיף עוד ${RECIPE_QUOTA_STEP} מתכונים.`, path: 'u/' }
+      : { title: 'הבקשה למקום נוסף לא אושרה', body: 'אפשר לפנות למנהלי האתר.', path: 'u/' }, admin._id);
     return null;
   },
 });

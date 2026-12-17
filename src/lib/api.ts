@@ -46,7 +46,16 @@ async function authClient(http: ConvexHttpClient) {
 
 // Sign out from any page (the header's "התנתקות")
 export async function signOut() {
-  const auth = await authClient(new ConvexHttpClient(import.meta.env.PUBLIC_CONVEX_URL));
+  const http = new ConvexHttpClient(import.meta.env.PUBLIC_CONVEX_URL);
+  // This device stops getting the user's notifications
+  try {
+    const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+    if (sub) {
+      await http.mutation(api.push.unsubscribe, { endpoint: sub.endpoint });
+      await sub.unsubscribe();
+    }
+  } catch { /* signing out matters more */ }
+  const auth = await authClient(http);
   try { await auth.signOut(); } finally { auth.dispose(); }
   localStorage.removeItem('toffee.profileId');
   localStorage.removeItem('toffee.admin');

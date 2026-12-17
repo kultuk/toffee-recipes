@@ -35,6 +35,9 @@ type Env = {
   readonly GITHUB_REPO: string | undefined;
   readonly GITHUB_TOKEN: string | undefined;
   readonly SITE_ORIGINS: string | undefined;
+  readonly VAPID_PRIVATE_KEY: string | undefined;
+  readonly VAPID_PUBLIC_KEY: string | undefined;
+  readonly VAPID_SUBJECT: string | undefined;
 };
 
 /**

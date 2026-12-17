@@ -16,7 +16,8 @@ export default defineSchema({
     favoritesPublic: v.optional(v.boolean()), // show their favourites on their page to anyone with its link
   })
     .index('by_profileId', ['profileId'])
-    .index('by_spaceRequestedAt', ['spaceRequestedAt']),
+    .index('by_spaceRequestedAt', ['spaceRequestedAt'])
+    .index('by_admin', ['admin']),
 
   recipes: defineTable({
     authorId: v.id('users'),
@@ -58,6 +59,16 @@ export default defineSchema({
     recipe: v.string(),
     count: v.number(),
   }).index('by_recipe', ['recipe']),
+
+  // Devices that agreed to get push notifications (push.ts), each for the user signed in when it agreed
+  pushSubscriptions: defineTable({
+    userId: v.id('users'),
+    endpoint: v.string(), // the push service's address for this device
+    p256dh: v.string(),
+    auth: v.string(),
+  })
+    .index('by_endpoint', ['endpoint'])
+    .index('by_userId', ['userId']),
 
   // Reports from readers about a recipe (abuse, spam). Who reported is not kept.
   reports: defineTable({

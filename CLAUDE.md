@@ -153,6 +153,17 @@ Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before wri
   favourites too, on the photo's top left; none at 0. Table `favoriteCounts` (kept by `favorites.set`, `deleteRecipe`,
   `deleteAccount`; `npx convex run favorites:recount` rebuilds it), read with `favorites.counts`; markup in
   `src/lib/favCount.ts` (main page script) and `FavCount` in `UserPage.tsx`.
+- Push notifications (`convex/push.ts`, sent by `convex/pushSend.ts` with `web-push` in Node; table `pushSubscriptions`,
+  one row per device, for the user signed in when it agreed). The owner's devices (`users.admin`, index `by_admin`) hear
+  of new recipes and changes waiting for approval, reports and space requests; authors hear approvals, rejections (with
+  the reason) and space answers; nobody of their own action (`notify(..., except)`). The service worker shows them
+  (`push`, `notificationclick` in `src/offline/sw.js`; `path` is under the site's base). Browser side: `usePush` in
+  `backend.tsx`, `src/islands/Push.tsx`: `PushSwitch` in "עריכת פרטים" and on /admin/, `PushAsk` on the user's page
+  while a recipe waits for approval (answered once per device, `toffee.pushAsked`). Permission is asked only on a click.
+  An iPhone in Safari gets the "add to home screen" hint instead. Signing out unsubscribes the device. Needs
+  `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` on the deployment (`npx web-push generate-vapid-keys`); without them it only
+  logs. Works only in production builds (the worker isn't registered in `npm run dev`); the browser pane blocks
+  notifications, so test delivery in Chrome with a fresh profile.
 - `CONVEX_URL` comes from `.env.local` locally (see `astro.config.mjs`); the GitHub build needs it set.
 - The deploy workflow reads `CONVEX_URL` from the repository variable `vars.CONVEX_URL`.
 - Deployments, their env variables and production setup: `PRIVATE.md` (local, gitignored; the repository

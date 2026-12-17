@@ -17,6 +17,8 @@ import type * as ids from "../ids.js";
 import type * as limits from "../limits.js";
 import type * as photo from "../photo.js";
 import type * as photos from "../photos.js";
+import type * as push from "../push.js";
+import type * as pushSend from "../pushSend.js";
 import type * as rebuild from "../rebuild.js";
 import type * as recipes from "../recipes.js";
 import type * as reports from "../reports.js";
@@ -40,6 +42,8 @@ declare const fullApi: ApiFromModules<{
   limits: typeof limits;
   photo: typeof photo;
   photos: typeof photos;
+  push: typeof push;
+  pushSend: typeof pushSend;
   rebuild: typeof rebuild;
   recipes: typeof recipes;
   reports: typeof reports;

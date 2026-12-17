@@ -3,6 +3,7 @@ import { ConvexError, v } from 'convex/values';
 import { mutation } from './_generated/server';
 import { bySlug } from './recipes';
 import { allowed } from './limits';
+import { notify } from './push';
 
 export const report = mutation({
   args: { slug: v.string(), reason: v.string() },
@@ -17,6 +18,7 @@ export const report = mutation({
     // the recipe already has enough reports for the owner to look at it
     if (!(await allowed(ctx, 'reportRecipe', r._id)) || !(await allowed(ctx, 'reportAny'))) return null;
     await ctx.db.insert('reports', { recipeId: r._id, reason: text });
+    await notify(ctx, 'admins', { title: 'דיווח על מתכון', body: `${r.title}: ${text.slice(0, 120)}`, path: 'admin/' });
     return null;
   },
 });

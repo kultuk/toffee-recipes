@@ -707,3 +707,96 @@ describe('tags', () => {
     expect((await dana.query(api.recipes.personal, {})).map((r) => r.title)).not.toContain('אהוב');
   });
 });
+
+describe('push notifications', () => {
+  const device = (n: number) => ({ endpoint: `https://push.example/${n}`, p256dh: 'key', auth: 'secret' });
+  // What was scheduled to be sent: [title, the user names it goes to]
+  async function sent(t: T) {
+    const jobs = await t.run((ctx) => ctx.db.system.query('_scheduled_functions').collect());
+    const out: [string, string[]][] = [];
+    for (const job of jobs.filter((j) => j.name.startsWith('pushSend'))) {
+      const { title, userIds } = job.args[0] as { title: string; userIds: Id<'users'>[] };
+      const names = await t.run(async (ctx) => Promise.all(userIds.map(async (id) => (await ctx.db.get('users', id))!.name)));
+      out.push([title, names]);
+    }
+    return out;
+  }
+
+  test('a device subscribes for the signed-in user, and is dropped on unsubscribe', async () => {
+    const t = setup();
+    await expect(t.mutation(api.push.subscribe, device(1))).rejects.toThrow('צריך להתחבר');
+    const dana = await signedIn(t, 'dana');
+    const eve = await signedIn(t, 'eve');
+    await expect(dana.mutation(api.push.subscribe, { ...device(1), endpoint: 'http://not-https' })).rejects.toThrow();
+    await dana.mutation(api.push.subscribe, device(1));
+    expect(await dana.query(api.push.has, { endpoint: device(1).endpoint })).toBe(true);
+    expect(await eve.query(api.push.has, { endpoint: device(1).endpoint })).toBe(false);
+    // The same device signed in as someone else now gets their notifications
+    await eve.mutation(api.push.subscribe, device(1));
+    expect(await dana.query(api.push.has, { endpoint: device(1).endpoint })).toBe(false);
+    expect(await t.run((ctx) => ctx.db.query('pushSubscriptions').collect())).toHaveLength(1);
+    await t.mutation(api.push.unsubscribe, { endpoint: device(1).endpoint });
+    expect(await eve.query(api.push.has, { endpoint: device(1).endpoint })).toBe(false);
+  });
+
+  test('at most 10 devices a user; deleting the account drops them', async () => {
+    const t = setup();
+    const dana = await signedIn(t, 'dana');
+    for (let n = 1; n <= 12; n++) await dana.mutation(api.push.subscribe, device(n));
+    const left = await t.run((ctx) => ctx.db.query('pushSubscriptions').collect());
+    expect(left.map((s) => s.endpoint)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => device(n).endpoint));
+    await dana.mutation(api.users.deleteAccount, {});
+    expect(await t.run((ctx) => ctx.db.query('pushSubscriptions').collect())).toHaveLength(0);
+  });
+
+  test('the owner hears of requests and reports; authors hear the answers; nobody of their own action', async () => {
+    const t = setup();
+    const owner = await signedIn(t, 'owner', true);
+    const dana = await signedIn(t, 'dana');
+    const slug = await dana.mutation(api.recipes.save, recipe());
+    await dana.mutation(api.recipes.suggest, { slug, on: true });
+    await approve(t, owner, slug);
+    await dana.mutation(api.recipes.save, recipe('עוגה 2'));
+    await dana.mutation(api.recipes.save, { ...recipe('עוגה 2'), slug }); // a change to approve: one message
+    await dana.mutation(api.recipes.save, { ...recipe('עוגה 3'), slug }); // still the same change: no more
+    await owner.mutation(api.admin.reject, { slug, note: 'חסרה תמונה' });
+    await t.mutation(api.reports.report, { slug, reason: 'ספאם' });
+    const own = await owner.mutation(api.recipes.save, recipe('של המנהל'));
+    await owner.mutation(api.recipes.suggest, { slug: own, on: true }); // the owner isn't told of their own
+    expect(await sent(t)).toEqual([
+      ['מתכון חדש מחכה לאישור', ['owner']],
+      ['המתכון שלך אושר לעמוד הראשי', ['dana']],
+      ['שינוי במתכון מחכה לאישור', ['owner']],
+      ['השינויים במתכון שלך לא אושרו', ['dana']],
+      ['דיווח על מתכון', ['owner']],
+    ]);
+  });
+
+  test('space requests and their answers', async () => {
+    const t = setup();
+    const owner = await signedIn(t, 'owner', true);
+    const dana = await signedIn(t, 'dana');
+    await t.run(async (ctx) => {
+      const u = await ctx.db.query('users').withIndex('by_profileId', (q) => q.eq('profileId', 'dana-page')).unique();
+      await ctx.db.patch('users', u!._id, { recipeQuota: 0 });
+    });
+    await dana.mutation(api.users.requestSpace, {});
+    await owner.mutation(api.admin.answerSpaceRequest, { profileId: 'dana-page', approve: true });
+    expect(await sent(t)).toEqual([
+      ['בקשה למקום למתכונים נוספים', ['owner']],
+      ['קיבלת מקום למתכונים נוספים', ['dana']],
+    ]);
+  });
+
+  test('only devices of users who are still there and not blocked', async () => {
+    const t = setup();
+    const dana = await signedIn(t, 'dana');
+    const eve = await signedIn(t, 'eve');
+    await dana.mutation(api.push.subscribe, device(1));
+    await eve.mutation(api.push.subscribe, device(2));
+    const ids = await t.run(async (ctx) => (await ctx.db.query('users').collect()).map((u) => u._id));
+    await t.run((ctx) => ctx.db.patch('users', ids[1], { blocked: true }));
+    const devices = await t.query(internal.push.devices, { userIds: ids });
+    expect(devices.map((d) => d.endpoint)).toEqual([device(1).endpoint]);
+  });
+});

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Backend, errorText, useDeleteAccount, useFavoriteCounts, useFavorites, useFavoritesOf, useMyRecipes, useProfile, useRequestSpace, useSaveSettings, useSession, useSetFavorite, useSuggest, type Me } from './backend';
 import { SignInGate } from './SignIn';
+import { PushAsk, PushSwitch } from './Push';
 import { STATUS_TEXT, absolute, dateText, editUrl, privacyUrl, profileUrl, recipeUrl, shareLink, type RecipeCard } from '../lib/api';
 import { PLACEHOLDER_COLORS } from '../lib/cards';
 import { HEART_PATH, favCountLabel } from '../lib/favCount';
@@ -76,6 +77,7 @@ function Settings({ me }: { me: Me }) {
             <span className="track" aria-hidden="true" />
             <span>להציג את המתכונים המועדפים שלי בעמוד שלי, לכל מי שיש לו את הקישור</span>
           </label>
+          <PushSwitch label="התראות במכשיר הזה, למשל כשמתכון שלך מאושר לעמוד הראשי" />
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row">
             <button type="submit" className="ink primary" disabled={busy}>שמירה</button>
@@ -293,6 +295,7 @@ function OwnerView({ own, me }: { own: OwnRecipe[]; me: Me }) {
         <Settings me={me} />
         <ShareButton url={profileUrl(me.profileId)} title={`המתכונים של ${me.name}`} label="שיתוף העמוד" icon />
       </div>
+      {recipes?.some((r) => r.status === 'waiting') && <PushAsk />}
       <Space count={me.recipeCount} quota={me.recipeQuota} requested={me.spaceRequested} />
       {recipes === undefined ? (
         <p className="message">טוען…</p>

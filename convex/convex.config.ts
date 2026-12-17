@@ -13,6 +13,11 @@ const app = defineApp({
     // Approving a recipe rebuilds the site: a GitHub token that may run the deploy workflow, and the repository
     GITHUB_TOKEN: v.optional(v.string()),
     GITHUB_REPO: v.optional(v.string()),
+    // Push notifications (push.ts): the VAPID key pair (`npx web-push generate-vapid-keys`), and who sends them
+    // (an https address or mailto:; the site's address when unset)
+    VAPID_PUBLIC_KEY: v.optional(v.string()),
+    VAPID_PRIVATE_KEY: v.optional(v.string()),
+    VAPID_SUBJECT: v.optional(v.string()),
   },
 });
 app.use(auth);

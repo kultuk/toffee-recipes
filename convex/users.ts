@@ -8,6 +8,7 @@ import { components } from './_generated/api';
 import { deleteRecipe, rebuildSoon } from './recipes';
 import { dropFavorite } from './favorites';
 import { limit } from './limits';
+import { dropDevices, notify } from './push';
 
 const method = v.object({ name: v.literal('google'), profile: vGoogleProfile });
 
@@ -146,6 +147,7 @@ export async function deleteUserContent(ctx: MutationCtx, user: Doc<'users'>) {
   for await (const fav of ctx.db.query('favorites').withIndex('by_user_recipe', (q) => q.eq('userId', user._id))) {
     await dropFavorite(ctx, fav);
   }
+  await dropDevices(ctx, user._id);
   return wasPublic;
 }
 
@@ -172,7 +174,10 @@ export const requestSpace = mutation({
     const user = await currentUser(ctx);
     if (!user) throw new ConvexError('צריך להתחבר');
     if (recipeCount(user) < quotaOf(user)) throw new ConvexError('עוד יש לך מקום למתכונים');
-    if (user.spaceRequestedAt === undefined) await ctx.db.patch('users', user._id, { spaceRequestedAt: Date.now() });
+    if (user.spaceRequestedAt === undefined) {
+      await ctx.db.patch('users', user._id, { spaceRequestedAt: Date.now() });
+      await notify(ctx, 'admins', { title: 'בקשה למקום למתכונים נוספים', body: user.name, path: 'admin/' }, user._id);
+    }
     return null;
   },
 });

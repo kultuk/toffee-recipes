@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Backend, errorText, useAdminActions, useAdminOverview, useAdminUsers, useSession, useSiteLimits, useSpaceRequests, useStorage } from './backend';
 import { SignInGate } from './SignIn';
+import { PushSwitch } from './Push';
 import { dateText, profileUrl, recipeUrl } from '../lib/api';
 import { PLACEHOLDER_COLORS } from '../lib/cards';
 
@@ -236,11 +237,17 @@ function Page() {
       </button>
     </p>
   );
+  const push = (
+    <div className="admin-push">
+      <PushSwitch label="התראות במכשיר הזה: מתכונים שמחכים לאישור, דיווחים ובקשות למקום" />
+    </div>
+  );
   if (tab === 'users') {
     return (
       <>
         <h1 className="page-title">ניהול</h1>
         <SiteLimitsNotice />
+        {push}
         {tabs}
         {space.length > 0 && (
           <section className="admin-section">
@@ -257,6 +264,7 @@ function Page() {
     <>
       <h1 className="page-title">ניהול</h1>
       <SiteLimitsNotice />
+      {push}
       {tabs}
       <p className="page-sub">מתכון שאושר מופיע בעמוד הראשי אחרי שהאתר נבנה מחדש, בדרך כלל תוך כמה דקות.</p>
       {data.reports.length > 0 && (

@@ -99,3 +99,10 @@ button.link.danger { color: #b3261e; }
 .paste .how { margin: 0; padding-inline-start: 1.4rem; display: grid; gap: .5rem; }
 .paste .how button { margin-inline-start: .35rem; padding: .3rem 1rem; }
 .editor > .tabs { margin: 0; }
+
+/* Push notifications (src/islands/Push.tsx) */
+.admin-push { display: flex; justify-content: center; margin: 0 0 1rem; }
+.push-ask { max-width: 32rem; margin: 0 auto 1.5rem; padding: .9rem 1.1rem; background: #fff; display: grid; gap: .6rem; text-align: center; }
+.push-ask p { margin: 0; }
+.push-ask .row { justify-content: center; }
+.push-ask button { font: inherit; padding: .4rem 1rem; cursor: pointer; }

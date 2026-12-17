@@ -1,6 +1,6 @@
 // The site's door to the backend for pages with login (React islands). Public pages use
 // src/lib/api.ts. A move away from Convex rewrites these two files and convex/, not the pages.
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ConvexReactClient, useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { ConvexAuthProvider, useAuthActions } from '@convex-dev/auth/react';
 import { useSignInWithGoogle } from '@convex-dev/auth/methods/google/react';
@@ -182,4 +182,69 @@ export function useRemoveRecipe() {
 export function errorText(e: unknown): string {
   const data = (e as { data?: unknown })?.data;
   return typeof data === 'string' ? data : 'משהו השתבש. נסו שוב.';
+}
+
+// Push notifications on this device (convex/push.ts). The service worker (production builds only) receives them.
+// 'needs-install': an iPhone or iPad in the browser, where only the home-screen app can get them.
+export type PushState = 'loading' | 'unsupported' | 'needs-install' | 'denied' | 'off' | 'on';
+
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+
+async function worker() {
+  if (!('serviceWorker' in navigator)) return null;
+  return (await navigator.serviceWorker.getRegistration()) ?? null;
+}
+
+function keyBytes(base64url: string) {
+  const raw = atob(base64url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (base64url.length % 4)) % 4));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+export function usePush() {
+  const publicKey = useQuery(api.push.publicKey);
+  const subscribe = useMutation(api.push.subscribe);
+  const unsubscribe = useMutation(api.push.unsubscribe);
+  const [endpoint, setEndpoint] = useState<string | null | undefined>(undefined);
+  const [base, setBase] = useState<PushState>('loading');
+  const saved = useQuery(api.push.has, endpoint ? { endpoint } : 'skip');
+
+  async function look() {
+    if (!('PushManager' in window) || !('Notification' in window)) {
+      setBase(isIos() && !standalone() ? 'needs-install' : 'unsupported');
+      return;
+    }
+    const reg = await worker();
+    if (!reg) { setBase('unsupported'); return; }
+    if (Notification.permission === 'denied') { setBase('denied'); return; }
+    const sub = await reg.pushManager.getSubscription();
+    setEndpoint(sub?.endpoint ?? null);
+    setBase('off');
+  }
+  useEffect(() => { look(); }, []);
+
+  async function enable() {
+    if (!publicKey) throw new Error('אין מפתח להתראות');
+    if ((await Notification.requestPermission()) !== 'granted') { await look(); return; }
+    const reg = (await worker())!;
+    const sub =
+      (await reg.pushManager.getSubscription()) ??
+      (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));
+    const json = sub.toJSON();
+    await subscribe({ endpoint: sub.endpoint, p256dh: json.keys!.p256dh!, auth: json.keys!.auth! });
+    setEndpoint(sub.endpoint);
+  }
+
+  async function disable() {
+    const sub = await (await worker())?.pushManager.getSubscription();
+    if (sub) {
+      await unsubscribe({ endpoint: sub.endpoint });
+      await sub.unsubscribe();
+    }
+    setEndpoint(null);
+  }
+
+  const state: PushState =
+    base !== 'off' ? base : publicKey === null ? 'unsupported' : publicKey === undefined || (endpoint && saved === undefined) ? 'loading' : endpoint && saved ? 'on' : 'off';
+  return { state, enable, disable };
 }

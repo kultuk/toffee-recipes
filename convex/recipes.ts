@@ -13,6 +13,7 @@ async function siteLimit(ctx: MutationCtx, name: 'siteNewRecipe' | 'siteUpload')
 }
 import { isTag } from './tags';
 import { MAX_PHOTO_BYTES } from './photo';
+import { notify } from './push';
 
 const MAX = { title: 80, tags: 8, steps: 60, add: 30, text: 300, image: MAX_PHOTO_BYTES };
 // Photo formats only: an SVG or HTML file could carry a script, served from the backend's address
@@ -284,6 +285,9 @@ export const save = mutation({
       ...(args.imageId !== undefined && { imageId: args.imageId ?? undefined }),
       ...(r.status === 'public' && { changed: true, note: undefined }), // a new change to approve
     });
+    if (r.status === 'public' && !r.changed) {
+      await notify(ctx, 'admins', { title: 'שינוי במתכון מחכה לאישור', body: `${fields.title} · ${user.name}`, path: 'admin/' }, user._id);
+    }
     return r.slug;
   },
 });
@@ -310,8 +314,10 @@ export const suggest = mutation({
     const r = await bySlug(ctx, slug);
     if (!user || !r || r.authorId !== user._id) throw new ConvexError('המתכון לא נמצא');
     if (on) await limit(ctx, 'suggest', user._id);
-    if (on && r.status === 'link') await ctx.db.patch('recipes', r._id, { status: 'waiting', note: undefined });
-    else if (!on && r.status === 'waiting') await ctx.db.patch('recipes', r._id, { status: 'link' });
+    if (on && r.status === 'link') {
+      await ctx.db.patch('recipes', r._id, { status: 'waiting', note: undefined });
+      await notify(ctx, 'admins', { title: 'מתכון חדש מחכה לאישור', body: `${r.title} · ${user.name}`, path: 'admin/' }, user._id);
+    } else if (!on && r.status === 'waiting') await ctx.db.patch('recipes', r._id, { status: 'link' });
     else throw new ConvexError('אי אפשר לשנות את המצב של המתכון הזה');
     return null;
   },
