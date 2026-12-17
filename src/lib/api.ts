@@ -157,7 +157,25 @@ export const absolute = (path: string) => new URL(path, location.origin).href;
 // Share a link with the phone's share sheet, or copy it. Resolves to 'copied' when copied.
 export async function shareLink(url: string, title: string): Promise<'shared' | 'copied' | 'failed'> {
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    try { await navigator.share({ title, url }); return 'shared'; } catch { return 'failed'; }
+    try { await navigator.share({ title, url }); return 'shared'; } catch (e) {
+      if ((e as Error).name === 'AbortError') return 'shared'; // the reader closed the share sheet
+    }
   }
-  try { await navigator.clipboard.writeText(url); return 'copied'; } catch { return 'failed'; }
+  return (await copyText(url)) ? 'copied' : 'failed';
+}
+
+// Copies text, with the old selection-based copy where the clipboard API is refused
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+    area.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  }
 }

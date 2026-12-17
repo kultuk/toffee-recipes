@@ -28,13 +28,12 @@ button:disabled { opacity: .45; cursor: default; }
 .error { color: #b3261e; font-weight: 700; margin: 0; }
 .actions { margin-top: .5rem; }
 .editor h2 { margin: .5rem 0 0; }
-.mine-box { max-width: 40rem; margin: 0 auto 1.5rem; padding: 1rem 1.25rem; background: #fff; }
-.mine-box p { margin: 0 0 .75rem; }
-.mine-box input { font: inherit; padding: .4rem .6rem; border: 2px solid var(--ink); border-radius: 0; flex: 1; min-width: 0; }
-.mine-box button { font: inherit; padding: .4rem 1rem; cursor: pointer; }
+.owner-bar { display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; margin: 0 0 1.5rem; }
+.owner-bar .icon { font: inherit; display: inline-grid; place-items: center; min-width: 2.75rem; height: 2.75rem; padding: 0 .5rem; box-sizing: border-box; cursor: pointer; }
+.owner-bar .icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.owner-bar .icon span { font-size: .9rem; white-space: nowrap; }
 .button-link { display: inline-block; padding: .45rem 1.1rem; background: #fff; color: var(--ink); text-decoration: none; }
 .button-link.primary { background: #6b2f14; color: #fff; }
-.new-recipe { text-align: center; margin: 0 0 1.5rem; }
 .admin-section { margin-bottom: 2rem; }
 
 .danger-zone { text-align: center; margin-top: 3rem; font-size: .9rem; color: #7a6a5c; }
@@ -74,6 +73,7 @@ button.link.danger { color: #b3261e; }
 .settings-dialog::backdrop { background: rgb(0 0 0 / .35); }
 .settings-dialog form { display: grid; gap: 1.1rem; }
 .settings-dialog h2 { margin: 0; text-align: center; }
+.settings-dialog .note { margin: -.5rem 0 0; text-align: center; }
 .settings-dialog input:not([type='checkbox']) { font: inherit; padding: .5rem .6rem; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: inherit; width: 100%; box-sizing: border-box; }
 .settings-dialog .row { justify-content: center; }
 .settings-dialog button { font: inherit; padding: .5rem 1.25rem; cursor: pointer; }

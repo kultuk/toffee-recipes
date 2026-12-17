@@ -8,7 +8,7 @@ import { MAX_PHOTO_BYTES } from '../../convex/photo';
 import { SignInGate } from './SignIn';
 import { scale } from '../lib/scale';
 import { parseAmount } from '../lib/amountText';
-import { myUrl, recipeUrl } from '../lib/api';
+import { copyText, myUrl, recipeUrl } from '../lib/api';
 import { readRecipe, type ImportedRecipe } from '../lib/importRecipe';
 import { tableHtml, enableDrag } from '../lib/table';
 import { PROMPT } from '../lib/recipePrompt';
@@ -53,22 +53,6 @@ async function shrink(file: File): Promise<Blob> {
     if (blob.size <= MAX_PHOTO_BYTES) return blob;
   }
   throw new Error('photo');
-}
-
-// The prompt for an AI chat (as on /format/); without clipboard permission, the older copy command
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const area = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
-    area.style.cssText = 'position:fixed;opacity:0';
-    document.body.append(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    return ok;
-  }
 }
 
 function CopyPrompt() {

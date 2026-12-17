@@ -107,7 +107,7 @@ Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before wri
   YAML → form with `src/lib/importRecipe.ts` (YAML or JSON, a ```yaml block, lost indentation, the owner's amount
   objects). Saving works from either mode. Both modes show the table preview (`TablePreview`) under the steps.
 - `/u/?id=` (`src/islands/UserPage.tsx`): a user's page, by link only: name and recipes that aren't hidden. For the
-  user themself it is also where they manage everything (recipes with state, editing, suggesting, share link, "עריכת פרטים"
+  user themself it is also where they manage everything (a row of icon buttons under the name: new recipe, "עריכת פרטים" (pencil), share the page; recipes with state, editing, suggesting, share link, "עריכת פרטים"
   (a `<dialog>` with name and the favourites-public switch, saved by `users.saveSettings`; put later settings there),
   favourites, recipe space, account deletion); `/u/` alone is the signed-in user's own page. There is no `/my/`.
   Cards: `src/styles/cards.css`.

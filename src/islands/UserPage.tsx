@@ -7,13 +7,29 @@ import { STATUS_TEXT, absolute, dateText, editUrl, privacyUrl, profileUrl, recip
 import { PLACEHOLDER_COLORS } from '../lib/cards';
 import { HEART_PATH, favCountLabel } from '../lib/favCount';
 
-// A button that shares or copies a link and says so for a moment
-function ShareButton({ url, title, label }: { url: string; title: string; label: string }) {
+const SHARE_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg>
+);
+const PENCIL_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l4 4L8 20H4v-4L17 3z" /><path d="M14 6l4 4" /></svg>
+);
+const PLUS_ICON = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
+
+// A button that shares or copies a link and says so for a moment. With `icon`, it shows only the
+// icon (the label is its name for screen readers and its tooltip) until it has something to say.
+function ShareButton({ url, title, label, icon }: { url: string; title: string; label: string; icon?: boolean }) {
   const [done, setDone] = useState('');
   async function click() {
     const result = await shareLink(absolute(url), title);
     setDone(result === 'copied' ? 'הקישור הועתק' : result === 'failed' ? 'לא הצלחנו להעתיק' : '');
     setTimeout(() => setDone(''), 2000);
+  }
+  if (icon) {
+    return (
+      <button type="button" className="ink icon" onClick={click} aria-label={label} title={label}>
+        {done ? <span aria-live="polite">{done}</span> : SHARE_ICON}
+      </button>
+    );
   }
   return <button type="button" className="ink" onClick={click} aria-live="polite">{done || label}</button>;
 }
@@ -46,10 +62,11 @@ function Settings({ me }: { me: Me }) {
   }
   return (
     <>
-      <button type="button" className="ink" onClick={open}>עריכת פרטים</button>
+      <button type="button" className="ink icon" onClick={open} aria-label="עריכת פרטים" title="עריכת פרטים">{PENCIL_ICON}</button>
       <dialog ref={dialog} className="settings-dialog ink" aria-labelledby="settings-title">
         <form onSubmit={submit}>
           <h2 id="settings-title">עריכת פרטים</h2>
+          <p className="note">העמוד שלך מציג את המתכונים שלך לכל מי שיש לו את הקישור אליו. מצב המתכונים והעריכה מוצגים רק לך.</p>
           <label className="field">
             <span>השם שמופיע על המתכונים שלך</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required />
@@ -269,20 +286,13 @@ function OwnerView({ own, me }: { own: OwnRecipe[]; me: Me }) {
   const counts: Counts = useFavoriteCounts(recipes?.map((r) => r.slug) ?? []);
   return (
     <>
-      <div className="mine-box ink">
-        <p>השם שמופיע על המתכונים שלך: <strong>{me.name}</strong></p>
-        <p>
-          העמוד שלך מציג את המתכונים שלך{me.favoritesPublic ? ' ואת המועדפים שלך' : ''} לכל מי שיש לו את הקישור אליו.
-          מצב המתכונים והעריכה מוצגים רק לך.
-        </p>
-        <div className="row">
-          <Settings me={me} />
-          <ShareButton url={profileUrl(me.profileId)} title={`המתכונים של ${me.name}`} label="שיתוף הקישור לעמוד שלי" />
-        </div>
+      <div className="owner-bar">
+        {me.recipeCount < me.recipeQuota && (
+          <a className="ink button-link primary icon" href={editUrl()} aria-label="מתכון חדש" title="מתכון חדש">{PLUS_ICON}</a>
+        )}
+        <Settings me={me} />
+        <ShareButton url={profileUrl(me.profileId)} title={`המתכונים של ${me.name}`} label="שיתוף העמוד" icon />
       </div>
-      <p className="new-recipe">
-        {me.recipeCount < me.recipeQuota && <a className="ink button-link primary" href={editUrl()}>+ מתכון חדש</a>}
-      </p>
       <Space count={me.recipeCount} quota={me.recipeQuota} requested={me.spaceRequested} />
       {recipes === undefined ? (
         <p className="message">טוען…</p>
