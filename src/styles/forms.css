@@ -62,8 +62,11 @@ button.link.danger { color: #b3261e; }
 .editor .chips-box input { flex: 1; min-width: 8rem; border: 0; padding: .25rem; }
 .editor .chips-box input:focus { outline: none; }
 .chips-box:focus-within { outline: 2px solid #c8794a; outline-offset: 1px; }
-.tag-options { position: absolute; z-index: 5; inset-inline: 0; top: calc(100% + .25rem); margin: 0; padding: .25rem 0; list-style: none; background: #fff; max-height: 14rem; overflow-y: auto; }
+.tag-options { position: absolute; z-index: 5; inset-inline: 0; top: calc(100% + .25rem); margin: 0; padding: .25rem 0; list-style: none; background: #fff; max-height: 18rem; overflow-y: auto; }
 .tag-options li { padding: .45rem .75rem; cursor: pointer; }
+.tag-options li[role='presentation'] { padding: 0; cursor: default; }
+.tag-options ul { margin: 0; padding: 0; list-style: none; }
+.tag-options .tag-group { margin: 0; padding: .5rem .75rem .2rem; font-size: .8rem; font-weight: 700; color: #7a6a5c; }
 .tag-options li[aria-selected='true'], .tag-options li:hover { background: #f7efe2; }
 
 /* "עריכת פרטים" on the user's page: a floating form */

@@ -30,8 +30,11 @@ Recipe pages have icon buttons for print and share. Share sends a PNG drawn by `
 falling back to a download.
 
 ## Search and tags
-Each recipe YAML has `tags`. The main page filters by one tag (`?tag=`) and by typed words
-matched against title, tags and ingredients.
+Each recipe YAML has `tags`. The main page filters by tags (`?tag=a&tag=b`: a recipe needs all of them) and by
+typed words matched against title, tags and ingredients. Tag buttons: the 5 most used (by recipes the reader can see
+there), the chosen ones, and "עוד תגיות" for all of them. A signed-in reader's own recipes and other users' ones they
+favourite (`recipes.personal`, cards from `<template id="personal">`) count in the buttons and show only when tags
+are chosen; other users' recipes appear only if approved for the main page.
 
 ## Cooking mode
 Script in `src/pages/recipes/[id].astro`: highlights one step and its ingredients, shows it in a
@@ -92,7 +95,8 @@ Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before wri
 - Header (`src/components/SiteHeader.astro`), top left: "המתכונים שלי" (own page), "ניהול" (admins), "התנתקות"
   (`signOut` in `src/lib/api.ts`), or "התחברות" (`/signin/?back=`, `src/islands/FavoriteSignIn.tsx`). It reads
   hints the islands keep in localStorage (`toffee.profileId`, `toffee.admin`); the backend still decides.
-- Editor tags: `src/islands/TagInput.tsx` (chips, suggestions from the site's tags and the user's own, new tags).
+- Tags: user recipes may only use the fixed list in `convex/tags.ts` (`TAG_GROUPS`, `TAGS`; `recipes.save` refuses
+  others). Editor: `src/islands/TagInput.tsx` (chips, picks from the list by group; no new tags).
   Ingredient lines are read by `src/lib/amountText.ts`: a number, or a unit word without one ("כף שמן",
   "חצי כוס"), makes a scalable amount with forms for 1, ½ and ¼.
 - Main page: "הצעה לעמוד הראשי" sets `waiting`; the owner (`users.admin`, set with `npx convex run users:setAdmin`)

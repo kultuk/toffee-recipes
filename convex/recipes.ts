@@ -6,8 +6,9 @@ import { amount, status, step, type Amount, type Step } from './validators';
 import { countRecipe, currentUser, quotaOf, recipeCount } from './users';
 import { randomId } from './ids';
 import { limit } from './limits';
+import { isTag } from './tags';
 
-const MAX = { title: 80, tags: 8, tag: 20, steps: 60, add: 30, text: 300, image: 8 * 1024 * 1024 };
+const MAX = { title: 80, tags: 8, steps: 60, add: 30, text: 300, image: 8 * 1024 * 1024 };
 // Photo formats only: an SVG or HTML file could carry a script, served from the backend's address
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -122,6 +123,43 @@ export const mine = query({
   },
 });
 
+// For the main page's tag view, beside the main page's own recipes: the signed-in user's recipes, and
+// other users' recipes that the user favourites (and may still see). Nothing else of other users.
+// Live versions, newest change first.
+export const personal = query({
+  args: {},
+  returns: v.array(v.object({
+    slug: v.string(),
+    title: v.string(),
+    tags: v.array(v.string()),
+    imageUrl: v.union(v.string(), v.null()),
+    stepCount: v.number(),
+    ingredientCount: v.number(),
+    author: v.string(),
+    mine: v.boolean(),
+  })),
+  handler: async (ctx) => {
+    const user = await currentUser(ctx);
+    if (!user) return [];
+    const own = await ctx.db.query('recipes').withIndex('by_authorId', (q) => q.eq('authorId', user._id)).take(500);
+    const favs = await ctx.db.query('favorites').withIndex('by_user_recipe', (q) => q.eq('userId', user._id)).take(500);
+    const favourited: Doc<'recipes'>[] = [];
+    for (const f of favs) {
+      const r = await bySlug(ctx, f.recipe); // null for the site owner's recipes, which the page has
+      if (r && r.authorId !== user._id && (await visible(ctx, r, user))) favourited.push(r);
+    }
+    const rows = [...own, ...favourited].sort((a, b) => b.updatedAt - a.updatedAt);
+    return await Promise.all(rows.map(async (r) => {
+      const c = await card(ctx, r);
+      const author = r.authorId === user._id ? user : await ctx.db.get('users', r.authorId);
+      return {
+        slug: r.slug, title: c.title, tags: c.tags, imageUrl: c.imageUrl, stepCount: c.stepCount,
+        ingredientCount: c.ingredientCount, author: author?.name ?? '', mine: r.authorId === user._id,
+      };
+    }));
+  },
+});
+
 // A profile page: the user's name and recipes that are not hidden
 export const profile = query({
   args: { profileId: v.string() },
@@ -140,6 +178,14 @@ function clean(s: string, max: number, what: string): string {
   if (!t) throw new ConvexError(`${what} ריק`);
   if (t.length > max) throw new ConvexError(`${what} ארוך מדי`);
   return t;
+}
+
+// Tags come only from the site's list (convex/tags.ts)
+function cleanTags(tags: string[]): string[] {
+  const unique = [...new Set(tags.map((t) => t.trim()).filter(Boolean))];
+  if (unique.length > MAX.tags) throw new ConvexError(`אפשר עד ${MAX.tags} תגיות`);
+  if (!unique.every(isTag)) throw new ConvexError('תגית לא מוכרת');
+  return unique;
 }
 
 function cleanAmount(a: Amount): Amount {
@@ -200,7 +246,7 @@ export const save = mutation({
     }
     const fields = {
       title: clean(args.title, MAX.title, 'שם המתכון'),
-      tags: [...new Set(args.tags.map((t) => t.trim()).filter(Boolean))].slice(0, MAX.tags).map((t) => clean(t, MAX.tag, 'תגית')),
+      tags: cleanTags(args.tags),
       steps: cleanSteps(args.steps),
       updatedAt: Date.now(),
     };

@@ -1,25 +1,25 @@
-// Tags as chips, with suggestions from tags already on the site; typing a new one adds it
+// Tags as chips, picked from the site's tag list (convex/tags.ts); users can't make up new ones
 import { useState, type KeyboardEvent } from 'react';
+import { TAG_GROUPS, isTag } from '../../convex/tags';
 
 const MAX_TAGS = 8;
 const MAX_LENGTH = 20;
 
-export function TagInput({ value, onChange, known }: { value: string[]; onChange: (tags: string[]) => void; known: string[] }) {
+export function TagInput({ value, onChange }: { value: string[]; onChange: (tags: string[]) => void }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const typed = text.trim();
-  const matches = known
-    .filter((t) => !value.includes(t) && (!typed || t.includes(typed)))
-    .sort((a, b) => Number(b.startsWith(typed)) - Number(a.startsWith(typed)) || a.localeCompare(b, 'he'))
-    .slice(0, 8);
-  // The typed text as a new tag, unless it's already a suggestion or chosen
-  const options = typed && !known.includes(typed) && !value.includes(typed) ? [...matches, typed] : matches;
+  // Nothing typed: every tag left, by group. Typed: the tags containing it, those starting with it first.
+  const groups = TAG_GROUPS.map((g) => ({ name: g.name, tags: g.tags.filter((t) => !value.includes(t) && (!typed || t.includes(typed))) }))
+    .filter((g) => g.tags.length);
+  const options = typed
+    ? groups.flatMap((g) => g.tags).sort((a, b) => Number(b.startsWith(typed)) - Number(a.startsWith(typed)) || a.localeCompare(b, 'he'))
+    : groups.flatMap((g) => g.tags);
   const full = value.length >= MAX_TAGS;
 
   function add(tag: string) {
-    const t = tag.trim().slice(0, MAX_LENGTH);
-    if (t && !value.includes(t) && !full) onChange([...value, t]);
+    if (isTag(tag) && !value.includes(tag) && !full) onChange([...value, tag]);
     setText('');
     setActive(0);
   }
@@ -27,8 +27,7 @@ export function TagInput({ value, onChange, known }: { value: string[]; onChange
   function key(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
-      if (options.length && open) add(options[Math.min(active, options.length - 1)]);
-      else add(text);
+      if (options.length) add(options[Math.min(active, options.length - 1)]);
     } else if (e.key === 'Backspace' && !text && value.length) {
       onChange(value.slice(0, -1));
     } else if (e.key === 'ArrowDown') {
@@ -56,33 +55,42 @@ export function TagInput({ value, onChange, known }: { value: string[]; onChange
           <input
             value={text}
             maxLength={MAX_LENGTH}
-            placeholder={value.length ? 'עוד תגית' : 'למשל: מאפה, טבעוני'}
+            placeholder={value.length ? 'עוד תגית' : 'בחירת תגיות, למשל: מאפה, טבעוני'}
             role="combobox"
             aria-label="תגיות"
             aria-expanded={open && options.length > 0}
             aria-controls="tag-options"
             onChange={(e) => { setText(e.target.value.replace(/[,،]/g, '')); setOpen(true); setActive(0); }}
             onFocus={() => setOpen(true)}
-            onBlur={() => { setOpen(false); if (typed) add(typed); }}
+            onBlur={() => { setOpen(false); if (isTag(typed)) add(typed); else setText(''); }}
             onKeyDown={key}
           />
         )}
       </div>
+      {open && typed && !options.length && <p className="note">אין תגית כזאת. אפשר לבחור רק מהרשימה.</p>}
       {open && options.length > 0 && (
         <ul className="tag-options ink" id="tag-options" role="listbox">
-          {options.map((t, i) => (
-            <li
-              key={t}
-              role="option"
-              aria-selected={i === active}
-              onMouseDown={(e) => { e.preventDefault(); add(t); }}
-            >
-              {t === typed && !known.includes(t) ? <>הוספת תגית חדשה: <strong>{t}</strong></> : t}
-            </li>
-          ))}
+          {typed
+            ? options.map((t, i) => <Option key={t} tag={t} selected={i === active} onPick={add} />)
+            : groups.map((g) => (
+              <li key={g.name} role="presentation">
+                <p className="tag-group">{g.name}</p>
+                <ul role="group" aria-label={g.name}>
+                  {g.tags.map((t) => <Option key={t} tag={t} selected={options.indexOf(t) === active} onPick={add} />)}
+                </ul>
+              </li>
+            ))}
         </ul>
       )}
       {full && <p className="note">אפשר עד {MAX_TAGS} תגיות.</p>}
     </div>
+  );
+}
+
+function Option({ tag, selected, onPick }: { tag: string; selected: boolean; onPick: (t: string) => void }) {
+  return (
+    <li role="option" aria-selected={selected} onMouseDown={(e) => { e.preventDefault(); onPick(tag); }}>
+      {tag}
+    </li>
   );
 }

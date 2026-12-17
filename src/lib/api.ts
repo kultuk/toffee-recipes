@@ -122,6 +122,15 @@ export async function setFavorite(recipe: string, on: boolean): Promise<boolean>
   return true;
 }
 
+export type PersonalRecipe = FunctionReturnType<typeof api.recipes.personal>[number];
+
+// For the main page's tag view: the reader's own recipes and other users' ones they favourite.
+// None when not signed in.
+export async function getPersonalRecipes(): Promise<PersonalRecipe[]> {
+  const client = await signedIn();
+  return client ? await client.query(api.recipes.personal, {}) : [];
+}
+
 export async function getProfile(profileId: string): Promise<Profile | null> {
   const p = await convex().query(api.recipes.profile, { profileId });
   if (p) return p;

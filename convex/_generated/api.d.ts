@@ -18,6 +18,7 @@ import type * as limits from "../limits.js";
 import type * as rebuild from "../rebuild.js";
 import type * as recipes from "../recipes.js";
 import type * as reports from "../reports.js";
+import type * as tags from "../tags.js";
 import type * as users from "../users.js";
 import type * as validators from "../validators.js";
 
@@ -38,6 +39,7 @@ declare const fullApi: ApiFromModules<{
   rebuild: typeof rebuild;
   recipes: typeof recipes;
   reports: typeof reports;
+  tags: typeof tags;
   users: typeof users;
   validators: typeof validators;
 }>;

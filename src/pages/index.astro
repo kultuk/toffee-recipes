@@ -20,7 +20,11 @@ const users: Card[] = (await getPublished()).map((r) => ({
 }));
 const recipes = [...own, ...users].sort((a, b) => b.added.getTime() - a.added.getTime() || a.order - b.order);
 const date = (d: Date) => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const tags = [...new Set(recipes.flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b, 'he'));
+// Tag buttons, the most used first; the script shows the first few and recounts with the reader's own recipes
+const tagCount = new Map<string, number>();
+for (const t of recipes.flatMap((r) => r.tags)) tagCount.set(t, (tagCount.get(t) ?? 0) + 1);
+const tags = [...tagCount.keys()].sort((a, b) => tagCount.get(b)! - tagCount.get(a)! || a.localeCompare(b, 'he'));
+const SHOWN_TAGS = 5;
 const searchText = (r: Card) =>
   [r.title, ...r.tags, r.author ?? '', ...r.steps.flatMap((s) => s.add.map((a) => scale(a, 1)))].join(' ').replace(/[\u2066\u2069]/g, '');
 const colors = ['#e9b44c', '#c8794a', '#a8493a'];
@@ -32,11 +36,12 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
   <div class="filters">
     <span class="search ink"><input id="search" type="search" placeholder="חיפוש מתכון או מצרך" aria-label="חיפוש מתכון או מצרך" autocomplete="off" /></span>
     <div class="chips">
-      {tags.map((t) => <button type="button" class="ink" data-tag={t} aria-pressed="false">{t}</button>)}
+      {tags.map((t, i) => <button type="button" class="ink" data-tag={t} aria-pressed="false" hidden={i >= SHOWN_TAGS}>{t}</button>)}
+      <button type="button" id="more-tags" aria-expanded="false" hidden={tags.length <= SHOWN_TAGS}>עוד תגיות</button>
     </div>
   </div>
   <p id="empty" role="status" hidden>לא נמצאו מתכונים</p>
-  <ul>
+  <ul id="recipes">
     {recipes.map((r, i) => (
       <li data-search={searchText(r)} data-tags={JSON.stringify(r.tags)} data-recipe={r.id}>
         <a class="ink" href={`${base}recipes/${r.id}/`}>
@@ -58,43 +63,149 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
       </li>
     ))}
   </ul>
+  <!-- A card for the reader's own and favourited recipes, filled in by the script (keeps this page's styles) -->
+  <template id="personal">
+    <li data-personal>
+      <a class="ink" href="">
+        <img class="photo" src="" alt="" loading="lazy" />
+        <div class="photo" aria-hidden="true"></div>
+        <div class="text">
+          <h2></h2>
+          <p class="counts"></p>
+          <p class="whose"></p>
+          <p class="tags"></p>
+        </div>
+      </a>
+    </li>
+  </template>
   <script>
-    import { getFavoriteCounts } from '../lib/api';
+    import { getFavoriteCounts, getPersonalRecipes, recipeUrl, type PersonalRecipe } from '../lib/api';
     import { favCountElement } from '../lib/favCount';
+    import { isTag } from '../../convex/tags';
+    const SHOWN_TAGS = 5;
     const search = document.querySelector<HTMLInputElement>('#search')!;
-    const chips = [...document.querySelectorAll<HTMLButtonElement>('[data-tag]')];
-    const cards = [...document.querySelectorAll<HTMLElement>('[data-search]')];
+    const chipBox = document.querySelector<HTMLElement>('.chips')!;
+    const more = document.querySelector<HTMLButtonElement>('#more-tags')!;
+    const chipModel = document.querySelector<HTMLButtonElement>('[data-tag]')!;
+    const list = document.querySelector<HTMLUListElement>('#recipes')!;
+    const template = document.querySelector<HTMLTemplateElement>('#personal')!;
     const empty = document.querySelector<HTMLElement>('#empty')!;
-    let tag = new URLSearchParams(location.search).get('tag') ?? '';
-    if (!chips.some((c) => c.dataset.tag === tag)) tag = '';
+    let cards = [...document.querySelectorAll<HTMLElement>('[data-search]')];
+    const tagsOf = (card: HTMLElement): string[] => JSON.parse(card.dataset.tags!);
+    const isPersonal = (card: HTMLElement) => 'personal' in card.dataset;
+    let expanded = false;
 
-    // A card shows when it has the chosen tag and contains every typed word
+    // Chosen tags (?tag=…&tag=…): a recipe shows when it has all of them
+    const pageTags = new Set([...document.querySelectorAll<HTMLElement>('[data-tag]')].map((c) => c.dataset.tag!));
+    const chosen = new Set(new URLSearchParams(location.search).getAll('tag').filter((t) => pageTags.has(t) || isTag(t)));
+
+    function chip(tag: string): HTMLButtonElement {
+      let c = chipBox.querySelector<HTMLButtonElement>(`[data-tag="${CSS.escape(tag)}"]`);
+      if (!c) {
+        c = chipModel.cloneNode() as HTMLButtonElement; // keeps this page's style attributes
+        c.dataset.tag = c.textContent = tag;
+        c.addEventListener('click', () => toggle(tag));
+        chipBox.insertBefore(c, more);
+      }
+      return c;
+    }
+
+    // The tags of every recipe the reader can see here, most used first; the first five, the chosen ones,
+    // and with "עוד תגיות" all of them
+    function drawChips() {
+      const count = new Map<string, number>();
+      for (const card of cards) for (const t of tagsOf(card)) count.set(t, (count.get(t) ?? 0) + 1);
+      for (const t of chosen) if (!count.has(t)) count.set(t, 0);
+      const order = [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)! || a.localeCompare(b, 'he'));
+      chipBox.querySelectorAll<HTMLButtonElement>('[data-tag]').forEach((c) => { if (!count.has(c.dataset.tag!)) c.hidden = true; });
+      order.forEach((t, i) => {
+        const c = chip(t);
+        chipBox.insertBefore(c, more);
+        c.hidden = !expanded && i >= SHOWN_TAGS && !chosen.has(t);
+        c.setAttribute('aria-pressed', String(chosen.has(t)));
+      });
+      more.hidden = order.length <= SHOWN_TAGS;
+      more.textContent = expanded ? 'פחות תגיות' : 'עוד תגיות';
+      more.setAttribute('aria-expanded', String(expanded));
+    }
+
+    // A card shows when it has every chosen tag and contains every typed word. The reader's own and
+    // favourited recipes show only when tags are chosen.
     function filter() {
       const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
       cards.forEach((card) => {
         const text = card.dataset.search!.toLowerCase();
-        const tags: string[] = JSON.parse(card.dataset.tags!);
-        card.hidden = !((!tag || tags.includes(tag)) && words.every((w) => text.includes(w)));
+        const tags = tagsOf(card);
+        const byTag = chosen.size ? [...chosen].every((t) => tags.includes(t)) : !isPersonal(card);
+        card.hidden = !(byTag && words.every((w) => text.includes(w)));
       });
-      chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.tag === tag)));
       empty.hidden = cards.some((c) => !c.hidden);
     }
 
-    search.addEventListener('input', filter);
-    chips.forEach((c) => c.addEventListener('click', () => {
-      tag = tag === c.dataset.tag ? '' : c.dataset.tag!;
-      history.replaceState(null, '', tag ? `?tag=${encodeURIComponent(tag)}` : location.pathname);
+    function toggle(tag: string) {
+      if (chosen.has(tag)) chosen.delete(tag);
+      else chosen.add(tag);
+      const query = new URLSearchParams([...chosen].map((t) => ['tag', t])).toString();
+      history.replaceState(null, '', query ? `?${query}` : location.pathname);
+      drawChips();
       filter();
-    }));
+    }
+
+    chipBox.querySelectorAll<HTMLButtonElement>('[data-tag]').forEach((c) => c.addEventListener('click', () => toggle(c.dataset.tag!)));
+    more.addEventListener('click', () => { expanded = !expanded; drawChips(); });
+    search.addEventListener('input', filter);
+    drawChips();
     filter();
+    addFavCounts(cards);
 
     // A heart with how many people favourite each recipe (none when nobody does)
-    getFavoriteCounts(cards.map((c) => c.dataset.recipe!)).then((counts) => {
-      for (const card of cards) {
-        const n = counts[card.dataset.recipe!];
-        if (n) card.querySelector('a')!.prepend(favCountElement(n));
+    function addFavCounts(of: HTMLElement[]) {
+      getFavoriteCounts(of.map((c) => c.dataset.recipe!)).then((counts) => {
+        for (const card of of) {
+          const n = counts[card.dataset.recipe!];
+          if (n) card.querySelector('a')!.prepend(favCountElement(n));
+        }
+      }).catch(() => {});
+    }
+
+    // A signed-in reader's own recipes, and other users' ones they favourite, after the main page's
+    // (which aren't repeated): counted in the tag buttons, shown when tags are chosen
+    const colors = ['#e9b44c', '#c8794a', '#a8493a'];
+    function personalCard(r: PersonalRecipe, i: number): HTMLElement {
+      const li = (template.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
+      li.dataset.recipe = r.slug;
+      li.dataset.tags = JSON.stringify(r.tags);
+      li.dataset.search = [r.title, ...r.tags, r.author].join(' ');
+      li.querySelector('a')!.href = recipeUrl(r.slug);
+      const [img, box] = li.querySelectorAll<HTMLElement>('.photo');
+      if (r.imageUrl) { (img as HTMLImageElement).src = r.imageUrl; box.remove(); }
+      else { img.remove(); box.textContent = r.title[0] ?? ''; box.style.background = colors[i % colors.length]; }
+      li.querySelector('h2')!.textContent = r.title;
+      li.querySelector('.counts')!.textContent = `${r.ingredientCount} מצרכים · ${r.stepCount} שלבים`;
+      li.querySelector('.whose')!.textContent = r.mine ? 'המתכון שלך' : `מהמועדפים שלך · מתכון של ${r.author}`;
+      const tags = li.querySelector('.tags')!;
+      for (const t of r.tags) {
+        const span = document.createElement('span');
+        span.textContent = t;
+        // The page's style for these comes from the template's own elements: copy its scope attribute
+        for (const a of tags.getAttributeNames()) if (a.startsWith('data-astro-cid')) span.setAttribute(a, '');
+        tags.append(span);
       }
-    }).catch(() => {});
+      return li;
+    }
+
+    if (localStorage.getItem('toffee.profileId')) {
+      getPersonalRecipes().then((rows) => {
+        const onPage = new Set(cards.map((c) => c.dataset.recipe));
+        const added = rows.filter((r) => !onPage.has(r.slug)).map(personalCard);
+        added.forEach((c) => { c.hidden = true; });
+        list.append(...added);
+        cards = [...cards, ...added];
+        drawChips();
+        filter();
+        addFavCounts(added);
+      }).catch(() => {});
+    }
   </script>
 </Base>
 
@@ -106,6 +217,8 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
   .chips { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
   .chips button { font: inherit; font-size: .9rem; padding: .3rem .9rem; cursor: pointer; }
   .chips button[aria-pressed='true'] { background: #6b2f14; color: #fff; }
+  .chips button[hidden] { display: none; }
+  #more-tags { border: 0; background: none; padding: .3rem .4rem; text-decoration: underline; color: #6b2f14; }
   #empty { text-align: center; color: #7a6a5c; }
   .text .tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
   .tags span { font-size: .8rem; padding: .1rem .6rem; border-radius: 999px; background: #f7efe2; color: #6b2f14; }

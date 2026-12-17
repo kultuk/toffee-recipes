@@ -574,3 +574,40 @@ describe('favourites', () => {
     expect(await t.run((ctx) => ctx.db.query('favorites').collect())).toEqual([]);
   });
 });
+
+describe('tags', () => {
+  test('only tags from the list', async () => {
+    const t = setup();
+    const dana = await signedIn(t, 'dana');
+    await expect(dana.mutation(api.recipes.save, { ...recipe(), tags: ['מתוק', 'משהו גס'] })).rejects.toThrow('תגית לא מוכרת');
+    const nine = ['מתוק', 'מלוח', 'עוגה', 'עוגיות', 'קינוח', 'גלידה', 'ממתק', 'חלבי', 'פרווה'];
+    await expect(dana.mutation(api.recipes.save, { ...recipe(), tags: nine })).rejects.toThrow('אפשר עד 8 תגיות');
+  });
+
+  test("personal recipes: one's own and favourited ones, not other users'", async () => {
+    const t = setup();
+    const dana = await signedIn(t, 'dana');
+    const yossi = await signedIn(t, 'yossi');
+    const admin = await signedIn(t, 'owner', true);
+    const mine = await dana.mutation(api.recipes.save, { ...recipe('שלי'), tags: ['מתוק'] });
+    const mineHidden = await dana.mutation(api.recipes.save, { ...recipe('שלי מוסתר'), tags: ['מתוק'] });
+    await admin.mutation(api.admin.hide, { slug: mineHidden, hidden: true });
+    await dana.mutation(api.recipes.save, { ...recipe('שלי מלוח'), tags: ['מלוח'] });
+    const liked = await yossi.mutation(api.recipes.save, { ...recipe('אהוב'), tags: ['מתוק'] });
+    await yossi.mutation(api.recipes.save, { ...recipe('זר'), tags: ['מתוק'] });
+    await dana.mutation(api.favorites.set, { recipe: liked, on: true });
+    await dana.mutation(api.favorites.set, { recipe: 'ciabatta', on: true }); // the owner's, not in the database
+
+    const view = await dana.query(api.recipes.personal, {});
+    expect(view.map((r) => r.title).sort()).toEqual(['אהוב', 'שלי', 'שלי מוסתר', 'שלי מלוח']);
+    expect(view.find((r) => r.slug === mine)?.mine).toBe(true);
+    expect(view.find((r) => r.slug === liked)).toMatchObject({ mine: false, author: 'yossi', tags: ['מתוק'] });
+
+    // Not signed in: nothing
+    expect(await t.query(api.recipes.personal, {})).toEqual([]);
+
+    // A favourite that was hidden drops out; one's own hidden recipe stays (above)
+    await admin.mutation(api.admin.hide, { slug: liked, hidden: true });
+    expect((await dana.query(api.recipes.personal, {})).map((r) => r.title)).not.toContain('אהוב');
+  });
+});

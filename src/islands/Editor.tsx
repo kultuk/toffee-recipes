@@ -1,8 +1,9 @@
 // Write or edit a recipe: a title, tags, a photo, and steps, each with the ingredients it adds
 // (the same shape as the table). An ingredient that starts with a number doubles with the page.
 import { useEffect, useState, type FormEvent } from 'react';
-import { Backend, errorText, useMyRecipes, useOwnRecipe, useRemoveRecipe, useSaveRecipe, useSession, type RecipeInput } from './backend';
+import { Backend, errorText, useOwnRecipe, useRemoveRecipe, useSaveRecipe, useSession, type RecipeInput } from './backend';
 import { TagInput } from './TagInput';
+import { isTag } from '../../convex/tags';
 import { SignInGate } from './SignIn';
 import { scale } from '../lib/scale';
 import { parseAmount } from '../lib/amountText';
@@ -45,10 +46,7 @@ async function shrink(file: File): Promise<Blob> {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('photo'))), 'image/jpeg', 0.85));
 }
 
-function Form({ slug, knownTags }: { slug: string | null; knownTags: string[] }) {
-  const mine = useMyRecipes();
-  // Tags on the site, and the user's own
-  const known = [...new Set([...knownTags, ...(mine ?? []).flatMap((r) => r.tags)])];
+function Form({ slug }: { slug: string | null }) {
   const existing = useOwnRecipe(slug);
   const saveRecipe = useSaveRecipe();
   const removeRecipe = useRemoveRecipe();
@@ -64,7 +62,7 @@ function Form({ slug, knownTags }: { slug: string | null; knownTags: string[] })
   useEffect(() => {
     if (!existing || loaded) return;
     setTitle(existing.title);
-    setTags(existing.tags);
+    setTags(existing.tags.filter(isTag)); // tags from before the tag list are dropped
     setSteps(existing.steps.map((s) => ({ key: nextKey++, do: line(s.do), add: s.add.map(line) })));
     setPreview(existing.imageUrl);
     setLoaded(true);
@@ -136,7 +134,7 @@ function Form({ slug, knownTags }: { slug: string | null; knownTags: string[] })
       </label>
       <div className="field">
         <span>תגיות</span>
-        <TagInput value={tags} onChange={setTags} known={known} />
+        <TagInput value={tags} onChange={setTags} />
       </div>
 
       <div className="field">
@@ -195,17 +193,17 @@ function Form({ slug, knownTags }: { slug: string | null; knownTags: string[] })
   );
 }
 
-function Page({ knownTags }: { knownTags: string[] }) {
+function Page() {
   const slug = new URLSearchParams(location.search).get('id');
   const { me } = useSession();
   return (
     <SignInGate>
       <h1>{slug ? 'עריכת מתכון' : 'מתכון חדש'}</h1>
-      {me && <Form slug={slug} knownTags={knownTags} />}
+      {me && <Form slug={slug} />}
     </SignInGate>
   );
 }
 
-export default function Editor({ knownTags }: { knownTags: string[] }) {
-  return <Backend><Page knownTags={knownTags} /></Backend>;
+export default function Editor() {
+  return <Backend><Page /></Backend>;
 }
