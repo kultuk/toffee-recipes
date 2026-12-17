@@ -6,9 +6,15 @@ import { amount, status, step, type Amount, type Step } from './validators';
 import { countRecipe, currentUser, quotaOf, recipeCount } from './users';
 import { randomId } from './ids';
 import { limit } from './limits';
-import { isTag } from './tags';
 
-const MAX = { title: 80, tags: 8, steps: 60, add: 30, text: 300, image: 8 * 1024 * 1024 };
+// A site-wide limit: the same message for everyone when the site had enough for today
+async function siteLimit(ctx: MutationCtx, name: 'siteNewRecipe' | 'siteUpload') {
+  try { await limit(ctx, name); } catch { throw new ConvexError('האתר קיבל היום הרבה מתכונים ותמונות חדשים. נסו שוב מחר.'); }
+}
+import { isTag } from './tags';
+import { MAX_PHOTO_BYTES } from './photo';
+
+const MAX = { title: 80, tags: 8, steps: 60, add: 30, text: 300, image: MAX_PHOTO_BYTES };
 // Photo formats only: an SVG or HTML file could carry a script, served from the backend's address
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -220,6 +226,7 @@ export const uploadUrl = mutation({
     const user = await currentUser(ctx);
     if (!user) throw new ConvexError('צריך להתחבר');
     await limit(ctx, 'upload', user._id);
+    if (!user.admin) await siteLimit(ctx, 'siteUpload');
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -243,6 +250,7 @@ export const save = mutation({
       if (recipeCount(user) >= quotaOf(user))
         throw new ConvexError(`יש לך כבר ${quotaOf(user)} מתכונים, כל המקום שלך. אפשר לבקש עוד מקום בעמוד "המתכונים שלי".`);
       await limit(ctx, 'newRecipe', user._id);
+      if (!user.admin) await siteLimit(ctx, 'siteNewRecipe');
     }
     const fields = {
       title: clean(args.title, MAX.title, 'שם המתכון'),

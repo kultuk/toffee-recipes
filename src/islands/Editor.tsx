@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Backend, errorText, useOwnRecipe, useRemoveRecipe, useSaveRecipe, useSession, type RecipeInput } from './backend';
 import { TagInput } from './TagInput';
 import { isTag } from '../../convex/tags';
+import { MAX_PHOTO_BYTES } from '../../convex/photo';
 import { SignInGate } from './SignIn';
 import { scale } from '../lib/scale';
 import { parseAmount } from '../lib/amountText';
@@ -34,16 +35,21 @@ function keepOrText({ text, from }: Line): Amount {
   return from !== undefined && plain(from) === t ? from : t;
 }
 
-// A photo at most 1600px wide, re-encoded as JPEG, which also drops its metadata (e.g. location)
+// A photo at most 1600px on its longer side, re-encoded as JPEG, which also drops its metadata (e.g. location);
+// lower quality and size until it fits the backend's limit
 async function shrink(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
-  const ratio = Math.min(1, 1600 / bitmap.width);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * ratio);
-  canvas.height = Math.round(bitmap.height * ratio);
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return await new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('photo'))), 'image/jpeg', 0.85));
+  for (const [side, quality] of [[1600, 0.85], [1600, 0.7], [1200, 0.7], [1000, 0.6]] as const) {
+    const ratio = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * ratio);
+    canvas.height = Math.round(bitmap.height * ratio);
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('photo'))), 'image/jpeg', quality));
+    if (blob.size <= MAX_PHOTO_BYTES) return blob;
+  }
+  throw new Error('photo');
 }
 
 function Form({ slug }: { slug: string | null }) {

@@ -7,12 +7,16 @@ import { randomId } from './ids';
 import { components } from './_generated/api';
 import { deleteRecipe, rebuildSoon } from './recipes';
 import { dropFavorite } from './favorites';
+import { limit } from './limits';
 
 const method = v.object({ name: v.literal('google'), profile: vGoogleProfile });
 
-// Each user may have this many recipes; each approved request for more space adds as many again
+// A new user may have this many recipes (few, so opening many accounts gains little); each approved
+// request for more space adds RECIPE_QUOTA_STEP
+export const RECIPE_QUOTA_START = 10;
 export const RECIPE_QUOTA_STEP = 50;
-export const quotaOf = (user: Doc<'users'>) => user.recipeQuota ?? RECIPE_QUOTA_STEP;
+const ADMIN_QUOTA = 1000; // the site's managers aren't held by the start quota
+export const quotaOf = (user: Doc<'users'>) => Math.max(user.recipeQuota ?? RECIPE_QUOTA_START, user.admin ? ADMIN_QUOTA : 0);
 // Kept on the user (+1 on a new recipe, -1 on a deleted one) so the users list doesn't read every recipe
 export const recipeCount = (user: Doc<'users'>) => user.recipeCount ?? 0;
 export async function countRecipe(ctx: MutationCtx, userId: Id<'users'>, delta: 1 | -1) {
@@ -38,6 +42,8 @@ export const createUser = internalMutation({
   args: { method },
   returns: v.id('users'),
   handler: async (ctx, { method: { profile } }) => {
+    // Shown on the sign-in page (src/islands/SignIn.tsx)
+    try { await limit(ctx, 'siteNewUser'); } catch { throw new ConvexError('היום נפתחו כבר הרבה חשבונות חדשים. נסו שוב מחר.'); }
     return await ctx.db.insert('users', {
       name: profile.name?.trim() || 'בשלן/ית',
       email: profile.emailVerified ? profile.email : undefined,
@@ -130,6 +136,19 @@ export const setAdmin = internalMutation({
   },
 });
 
+// A user's recipes, their photos and the user's favourites; returns whether one was on the main page
+export async function deleteUserContent(ctx: MutationCtx, user: Doc<'users'>) {
+  let wasPublic = false;
+  for await (const r of ctx.db.query('recipes').withIndex('by_authorId', (q) => q.eq('authorId', user._id))) {
+    wasPublic ||= r.status === 'public';
+    await deleteRecipe(ctx, r);
+  }
+  for await (const fav of ctx.db.query('favorites').withIndex('by_user_recipe', (q) => q.eq('userId', user._id))) {
+    await dropFavorite(ctx, fav);
+  }
+  return wasPublic;
+}
+
 // Delete the signed-in user: their recipes and photos, their profile, and their sign-in records
 export const deleteAccount = mutation({
   args: {},
@@ -137,15 +156,7 @@ export const deleteAccount = mutation({
   handler: async (ctx) => {
     const user = await currentUser(ctx);
     if (!user) throw new ConvexError('צריך להתחבר');
-    let wasPublic = false;
-    for await (const r of ctx.db.query('recipes').withIndex('by_authorId', (q) => q.eq('authorId', user._id))) {
-      wasPublic ||= r.status === 'public';
-      await deleteRecipe(ctx, r);
-    }
-    if (wasPublic) await rebuildSoon(ctx);
-    for await (const fav of ctx.db.query('favorites').withIndex('by_user_recipe', (q) => q.eq('userId', user._id))) {
-      await dropFavorite(ctx, fav);
-    }
+    if (await deleteUserContent(ctx, user)) await rebuildSoon(ctx);
     await ctx.runMutation(components.authGoogle.provider.deleteUser, { userId: user._id });
     await signOutEverywhere(ctx, user._id);
     await ctx.db.delete('users', user._id);

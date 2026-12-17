@@ -151,6 +151,10 @@ export function useAdminUsers() {
   return useQuery(api.admin.users);
 }
 
+export function useSiteLimits() {
+  return useQuery(api.admin.siteLimits);
+}
+
 export function useAdminActions() {
   const approve = useMutation(api.admin.approve);
   const reject = useMutation(api.admin.reject);
@@ -159,7 +163,9 @@ export function useAdminActions() {
   const dismiss = useMutation(api.admin.dismissReport);
   const block = useMutation(api.admin.block);
   const answerSpace = useMutation(api.admin.answerSpaceRequest);
+  const deleteUserRecipes = useMutation(api.admin.deleteUserRecipes);
   return {
+    deleteUserRecipes: (profileId: string) => deleteUserRecipes({ profileId }),
     answerSpace: (profileId: string, approve: boolean) => answerSpace({ profileId, approve }),
     block: (profileId: string, blocked: boolean) => block({ profileId, blocked }),
     dismissReport: (id: Id<'reports'>) => dismiss({ id }),

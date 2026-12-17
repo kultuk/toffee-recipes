@@ -84,3 +84,6 @@ button.link.danger { color: #b3261e; }
 .switch input:checked + .track { background: #6b2f14; }
 .switch input:checked + .track::after { background: #fff; transform: translateX(-1.25rem); }
 .switch input:focus-visible + .track { outline: 2px solid #8a4b08; outline-offset: 2px; }
+.user-actions { display: inline-flex; gap: .4rem; }
+.site-limits { margin: 1rem auto; max-width: 40rem; padding: .75rem 1rem; border: 2px solid #b3261e; background: #fdecea; color: #7a1d16; }
+.site-limits p { margin: .25rem 0; }

@@ -1,6 +1,6 @@
 // The owner's page: approve recipes for the main page, take them off, hide them
 import { useState } from 'react';
-import { Backend, errorText, useAdminActions, useAdminOverview, useAdminUsers, useSession, useSpaceRequests, useStorage } from './backend';
+import { Backend, errorText, useAdminActions, useAdminOverview, useAdminUsers, useSession, useSiteLimits, useSpaceRequests, useStorage } from './backend';
 import { SignInGate } from './SignIn';
 import { dateText, profileUrl, recipeUrl } from '../lib/api';
 import { PLACEHOLDER_COLORS } from '../lib/cards';
@@ -128,6 +128,22 @@ function StorageLine() {
   return <p className="page-sub">תמונות שמורות: {storage.files}, בנפח {sizeText(storage.bytes)} (בתוכנית החינמית יש 1 GB).</p>;
 }
 
+// A notice when one of the site-wide daily limits (against many accounts) is used up
+function SiteLimitsNotice() {
+  const reached = useSiteLimits();
+  if (!reached?.length) return null;
+  return (
+    <div className="site-limits" role="status">
+      {reached.map((r) => (
+        <p key={r.what}>
+          הגענו לתקרה היומית של {r.what} ({r.rate} ביום). משתמשים מתבקשים לנסות שוב מחר; זה מתאפס בעוד
+          {' '}{Math.max(1, Math.ceil(r.retryAfter / 3600000))} שעות. אם זה לא צפוי, כדאי לבדוק בלשונית "משתמשים" מי נרשם היום.
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function Section({ title, items, empty }: { title: string; items: Item[]; empty: string }) {
   return (
     <section className="admin-section">
@@ -155,6 +171,12 @@ function UserRow({ user }: { user: User }) {
     try { await actions.block(user.profileId, !user.blocked); } catch (err) { alert(errorText(err)); }
     setBusy(false);
   }
+  async function wipe() {
+    if (!confirm(`למחוק את כל ${user.recipes} המתכונים של ${user.name}, עם התמונות והמועדפים שלהם, ולחסום אותם? אי אפשר לבטל את המחיקה.`)) return;
+    setBusy(true);
+    try { await actions.deleteUserRecipes(user.profileId); } catch (err) { alert(errorText(err)); }
+    setBusy(false);
+  }
   return (
     <tr className={user.blocked ? 'blocked' : undefined}>
       <td><a href={profileUrl(user.profileId)} target="_blank">{user.name}</a>{user.admin && ' (מנהל)'}{user.blocked && ' · חסום'}</td>
@@ -163,9 +185,14 @@ function UserRow({ user }: { user: User }) {
       <td>{dateText(user.joinedAt)}</td>
       <td>
         {!user.admin && (
-          <button type="button" className={`ink small${user.blocked ? '' : ' danger'}`} disabled={busy} onClick={toggle}>
-            {user.blocked ? 'ביטול חסימה' : 'חסימה'}
-          </button>
+          <span className="user-actions">
+            <button type="button" className={`ink small${user.blocked ? '' : ' danger'}`} disabled={busy} onClick={toggle}>
+              {user.blocked ? 'ביטול חסימה' : 'חסימה'}
+            </button>
+            {user.recipes > 0 && (
+              <button type="button" className="ink small danger" disabled={busy} onClick={wipe}>מחיקת כל המתכונים וחסימה</button>
+            )}
+          </span>
         )}
       </td>
     </tr>
@@ -211,6 +238,7 @@ function Page() {
     return (
       <>
         <h1 className="page-title">ניהול</h1>
+        <SiteLimitsNotice />
         {tabs}
         {space.length > 0 && (
           <section className="admin-section">
@@ -226,6 +254,7 @@ function Page() {
   return (
     <>
       <h1 className="page-title">ניהול</h1>
+      <SiteLimitsNotice />
       {tabs}
       <p className="page-sub">מתכון שאושר מופיע בעמוד הראשי אחרי שהאתר נבנה מחדש, בדרך כלל תוך כמה דקות.</p>
       {data.reports.length > 0 && (

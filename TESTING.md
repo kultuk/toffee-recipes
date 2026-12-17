@@ -64,11 +64,13 @@ Tick each box, and note anything odd next to it.
 
 ## Recipe space and storage
 
-Each user has room for 50 recipes. When it's full, they can ask for more, and each request you approve adds 50.
+A new user has room for 10 recipes (you, as manager, 1000). When it's full, they can ask for more, and each request you approve adds 50.
 
 - [ ] Your page shows the number of your recipes under "+ מתכון חדש" (without the limit). When it's full, it says so with the request button.
-- [ ] To see a full account without writing 50 recipes, tell me and I'll set the test user "בודק/ת" to full. Then in /admin/ → "משתמשים" (the tab shows the number of requests), check: "בקשות למקום נוסף", "אישור (עוד 50)" and "דחייה". In the users table the recipes column shows "X / 50".
+- [ ] To see a full account without writing 10 recipes, tell me and I'll set the test user "בודק/ת" to full. Then in /admin/ → "משתמשים" (the tab shows the number of requests), check: "בקשות למקום נוסף", "אישור (עוד 50)" and "דחייה". In the users table the recipes column shows "X / 10".
 - [ ] At the bottom of /admin/ → "משתמשים": the number of stored photos and their size. The free plan has 1 GB.
+- [ ] /admin/ → "משתמשים": a user with recipes has "מחיקת כל המתכונים וחסימה". It asks first, then deletes all their recipes, photos and favourites and blocks them (they can't sign in again with that Google account).
+- (Nothing to check unless it happens) Site-wide daily limits: 20 new accounts, 100 new recipes, 200 photo uploads, however many accounts someone opens (you aren't held by them). Past one, users see "נסו שוב מחר" and /admin/ shows a red notice.
 - (Automatic, nothing to check) Every night a cleanup deletes uploaded photos that no recipe uses, for example when someone left the editor without saving. It touches only photos older than a day.
 
 ## Your account

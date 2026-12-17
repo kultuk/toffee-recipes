@@ -319,11 +319,38 @@ describe('limits', () => {
   test('a user can create only so many recipes at once', async () => {
     const t = setup();
     const dana = await signedIn(t, 'dana');
+    await t.run(async (ctx) => {
+      const user = (await ctx.db.query('users').withIndex('by_profileId', (q) => q.eq('profileId', 'dana-page')).unique())!;
+      await ctx.db.patch('users', user._id, { recipeQuota: 50 }); // room enough to reach the posting limit
+    });
     for (let i = 0; i < 10; i++) await dana.mutation(api.recipes.save, recipe(`מתכון ${i}`));
     await expect(dana.mutation(api.recipes.save, recipe('עוד אחד'))).rejects.toThrow('יותר מדי פעולות');
     // other users are not affected
     const eve = await signedIn(t, 'eve');
     await eve.mutation(api.recipes.save, recipe());
+  });
+});
+
+describe('site-wide limits', () => {
+  test('so many new recipes a day on the whole site, however many accounts', async () => {
+    const t = setup();
+    const owner = await signedIn(t, 'owner', true);
+    for (let u = 0; u < 10; u++) {
+      const user = await signedIn(t, `user${u}`);
+      for (let i = 0; i < 10; i++) await user.mutation(api.recipes.save, recipe());
+    }
+    const late = await signedIn(t, 'late');
+    await expect(late.mutation(api.recipes.save, recipe())).rejects.toThrow('נסו שוב מחר');
+    // The managers see it, and aren't held by it
+    expect(await owner.query(api.admin.siteLimits, {})).toMatchObject([{ what: 'מתכונים חדשים', rate: 100 }]);
+    await owner.mutation(api.recipes.save, recipe());
+  });
+
+  test('so many new accounts a day', async () => {
+    const t = setup();
+    const profile = (i: number) => ({ name: 'google' as const, profile: { id: `g${i}`, emailVerified: false, name: `user ${i}` } });
+    for (let i = 0; i < 20; i++) await t.mutation(internal.users.createUser, { method: profile(i) });
+    await expect(t.mutation(internal.users.createUser, { method: profile(20) })).rejects.toThrow('נסו שוב מחר');
   });
 });
 
@@ -393,6 +420,25 @@ describe('blocking users', () => {
     expect(await owner.query(api.admin.spaceRequests, {})).toEqual([]);
   });
 
+  test('the owner can delete all of a user\'s recipes at once; the user stays blocked', async () => {
+    const t = setup();
+    const owner = await signedIn(t, 'owner', true);
+    const dana = await signedIn(t, 'dana');
+    const eve = await signedIn(t, 'eve');
+    const slug = await dana.mutation(api.recipes.save, recipe());
+    await dana.mutation(api.recipes.save, recipe('עוד'));
+    await eve.mutation(api.favorites.set, { recipe: slug, on: true });
+    await expect(dana.mutation(api.admin.deleteUserRecipes, { profileId: 'eve-page' })).rejects.toThrow('רק למנהלי האתר');
+    await owner.mutation(api.admin.deleteUserRecipes, { profileId: 'dana-page' });
+    expect(await t.query(api.recipes.get, { slug })).toBeNull();
+    expect(await t.run((ctx) => ctx.db.query('recipes').collect())).toEqual([]);
+    expect(await eve.query(api.favorites.mine, {})).toEqual([]);
+    expect(await t.query(api.favorites.counts, { recipes: [slug] })).toEqual({});
+    expect((await owner.query(api.admin.users)).find((u) => u.name === 'dana')).toMatchObject({ blocked: true, recipes: 0 });
+    expect(await dana.query(api.users.me, {})).toBeNull(); // signed out
+    await expect(owner.mutation(api.admin.deleteUserRecipes, { profileId: 'owner-page' })).rejects.toThrow('אי אפשר למחוק מנהל');
+  });
+
   test("the owner can't be blocked", async () => {
     const t = setup();
     const owner = await signedIn(t, 'owner', true);
@@ -411,29 +457,29 @@ async function addRecipes(t: T, profileId: string, n: number) {
 }
 
 describe('recipe space', () => {
-  test('50 recipes each; a request for more waits for the owner, and each approval adds 50', async () => {
+  test('10 recipes to start; a request for more waits for the owner, and each approval adds 50', async () => {
     const t = setup();
     const owner = await signedIn(t, 'owner', true);
     const dana = await signedIn(t, 'dana');
     await expect(dana.mutation(api.users.requestSpace, {})).rejects.toThrow('עוד יש לך מקום');
-    await addRecipes(t, 'dana-page', 50);
-    expect(await dana.query(api.users.me, {})).toMatchObject({ recipeCount: 50, recipeQuota: 50, spaceRequested: false });
+    await addRecipes(t, 'dana-page', 10);
+    expect(await dana.query(api.users.me, {})).toMatchObject({ recipeCount: 10, recipeQuota: 10, spaceRequested: false });
     await expect(dana.mutation(api.recipes.save, recipe())).rejects.toThrow('כל המקום שלך');
 
     await dana.mutation(api.users.requestSpace, {});
     expect((await dana.query(api.users.me, {}))?.spaceRequested).toBe(true);
-    expect(await owner.query(api.admin.spaceRequests, {})).toMatchObject([{ profileId: 'dana-page', recipes: 50, recipeQuota: 50 }]);
+    expect(await owner.query(api.admin.spaceRequests, {})).toMatchObject([{ profileId: 'dana-page', recipes: 10, recipeQuota: 10 }]);
     await expect(dana.query(api.admin.spaceRequests, {})).rejects.toThrow('רק למנהלי האתר');
     await expect(dana.mutation(api.admin.answerSpaceRequest, { profileId: 'dana-page', approve: true })).rejects.toThrow('רק למנהלי האתר');
 
     await owner.mutation(api.admin.answerSpaceRequest, { profileId: 'dana-page', approve: true });
     expect(await owner.query(api.admin.spaceRequests, {})).toEqual([]);
-    expect(await dana.query(api.users.me, {})).toMatchObject({ recipeQuota: 100, spaceRequested: false });
+    expect(await dana.query(api.users.me, {})).toMatchObject({ recipeQuota: 60, spaceRequested: false });
     await dana.mutation(api.recipes.save, recipe());
-    expect((await dana.query(api.users.me, {}))?.recipeCount).toBe(51);
+    expect((await dana.query(api.users.me, {}))?.recipeCount).toBe(11);
     const last = (await dana.query(api.recipes.mine))[0].slug;
     await dana.mutation(api.recipes.remove, { slug: last }); // deleting makes room again
-    expect((await dana.query(api.users.me, {}))?.recipeCount).toBe(50);
+    expect((await dana.query(api.users.me, {}))?.recipeCount).toBe(10);
     await dana.mutation(api.recipes.save, recipe());
 
     // The next 50 need a new request
@@ -441,7 +487,7 @@ describe('recipe space', () => {
     await expect(dana.mutation(api.recipes.save, recipe())).rejects.toThrow('כל המקום שלך');
     await dana.mutation(api.users.requestSpace, {});
     await owner.mutation(api.admin.answerSpaceRequest, { profileId: 'dana-page', approve: false });
-    expect(await dana.query(api.users.me, {})).toMatchObject({ recipeQuota: 100, spaceRequested: false });
+    expect(await dana.query(api.users.me, {})).toMatchObject({ recipeQuota: 60, spaceRequested: false });
     await expect(owner.mutation(api.admin.answerSpaceRequest, { profileId: 'dana-page', approve: true })).rejects.toThrow('אין בקשה');
   });
 

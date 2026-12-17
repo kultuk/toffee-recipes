@@ -2,7 +2,8 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import type { Doc } from './_generated/dataModel';
-import { RECIPE_QUOTA_STEP, currentUser, quotaOf, recipeCount, signOutEverywhere } from './users';
+import { RECIPE_QUOTA_STEP, currentUser, deleteUserContent, quotaOf, recipeCount, signOutEverywhere } from './users';
+import { siteLimitsReached } from './limits';
 import { bySlug, dropImage, rebuildSoon } from './recipes';
 
 async function requireAdmin(ctx: QueryCtx) {
@@ -198,6 +199,34 @@ export const block = mutation({
     }
     if (rebuild) await rebuildSoon(ctx);
     return null;
+  },
+});
+
+// Against someone who opened accounts to fill the site: delete all of a user's recipes, photos and
+// favourites at once, and block them, so the same Google account can't come back. Unblocking later
+// gives them an empty account.
+export const deleteUserRecipes = mutation({
+  args: { profileId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { profileId }) => {
+    await requireAdmin(ctx);
+    const user = await ctx.db.query('users').withIndex('by_profileId', (q) => q.eq('profileId', profileId)).unique();
+    if (!user) throw new ConvexError('המשתמש לא נמצא');
+    if (user.admin) throw new ConvexError('אי אפשר למחוק מנהל');
+    if (await deleteUserContent(ctx, user)) await rebuildSoon(ctx);
+    await ctx.db.patch('users', user._id, { blocked: true, spaceRequestedAt: undefined });
+    await signOutEverywhere(ctx, user._id);
+    return null;
+  },
+});
+
+// The site-wide daily limits that are used up now, for a notice on the managers' page
+export const siteLimits = query({
+  args: {},
+  returns: v.array(v.object({ what: v.string(), rate: v.number(), retryAfter: v.number() })),
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    return await siteLimitsReached(ctx);
   },
 });
 

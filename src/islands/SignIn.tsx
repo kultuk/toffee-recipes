@@ -2,9 +2,12 @@
 import type { ReactNode } from 'react';
 import { useSession, useSignIn } from './backend';
 
-export function errorMessage(error: { error: string } | null) {
+export function errorMessage(error: { error: string; cause?: unknown } | null) {
   if (!error) return '';
-  return error.error === 'ACCESS_DENIED' ? 'ההתחברות בוטלה.' : 'ההתחברות לא הצליחה. נסו שוב.';
+  if (error.error === 'ACCESS_DENIED') return 'ההתחברות בוטלה.';
+  // The site's own reason, when the backend turned the sign-in down (a blocked account, too many new accounts today)
+  const data = (error.cause as { data?: unknown } | undefined)?.data;
+  return typeof data === 'string' ? data : 'ההתחברות לא הצליחה. נסו שוב.';
 }
 
 export function SignInGate({ children }: { children: ReactNode }) {

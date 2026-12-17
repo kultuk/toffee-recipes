@@ -110,9 +110,15 @@ Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before wri
 - Reports (`convex/reports.ts`, anyone may send; reporter not stored), limits (`convex/limits.ts`, rate limiter
   component), account deletion (`users.deleteAccount`), blocking (`admin.block`: signs out, hides recipes and page,
   takes them off the main page; `currentUser` treats a blocked user as signed out). `/privacy/` is linked in the footer.
+- Against many accounts: site-wide daily limits in `convex/limits.ts` (`siteNewUser` 20 in `users.createUser`,
+  `siteNewRecipe` 100, `siteUpload` 200; admins aren't held), shown on /admin/ when used up (`admin.siteLimits`);
+  the sign-in page shows the backend's `ConvexError` text (`errorMessage` in `src/islands/SignIn.tsx`). Photos at most
+  `MAX_PHOTO_BYTES` (`convex/photo.ts`, 1.5 MB; the editor shrinks to fit). `admin.deleteUserRecipes` deletes all of a
+  user's recipes, photos and favourites and blocks them (button in /admin/ → משתמשים).
 - The UI calls the owner "מנהלי האתר" (neutral). Backend tests: `npm test` (`convex/recipes.test.ts`, convex-test
   with real sessions via `@convex-dev/auth/test`). Owner's checklist and going-live steps: `TESTING.md`.
-- Recipe space: 50 recipes per user (`users.recipeQuota`, default `RECIPE_QUOTA_STEP` in `convex/users.ts`).
+- Recipe space: 10 recipes for a new user (`users.recipeQuota`, default `RECIPE_QUOTA_START` in `convex/users.ts`;
+  admins 1000).
   When it's full, `users.requestSpace` sets `spaceRequestedAt`; the owner answers on /admin/ → משתמשים
   (`admin.answerSpaceRequest`; each approval adds 50). `admin.storage` totals the stored files.
 - `convex/crons.ts`: nightly `cleanup.unusedUploads` deletes stored files over a day old that no recipe
