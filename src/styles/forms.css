@@ -89,10 +89,10 @@ button.link.danger { color: #b3261e; }
 .site-limits p { margin: .25rem 0; }
 
 /* Editor: "למתקדמים" mode, the recipe as YAML in the /format/ shape */
-.paste { display: grid; gap: .75rem; }
+.paste { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; } /* a wide table scrolls; it does not widen the box */
 .paste textarea { font-family: ui-monospace, monospace !important; font-size: .85rem; }
 .paste textarea::placeholder { text-align: right; font-family: system-ui, sans-serif; font-size: 1rem; }
-.paste-preview { display: grid; gap: .6rem; justify-items: start; }
+.paste-preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; justify-items: start; }
 .paste-preview h3 { margin: 0; font-size: 1.8rem; }
 .paste-preview select { font: inherit; padding: .2rem .4rem; }
 .table-preview { max-width: 100%; }
