@@ -166,7 +166,7 @@ function Advanced({ text, onText }: { text: string; onText: (t: string) => void 
       <p className="note">
         <a href={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}format/`} target="_blank">הסבר מלא</a>
       </p>
-      <textarea rows={12} dir="ltr" value={text} onChange={(e) => onText(e.target.value)} placeholder={'title: ...\ntags: [...]\nsteps:\n  - do: ...\n    add:\n      - ...'} />
+      <textarea rows={12} dir="ltr" value={text} onChange={(e) => onText(e.target.value)} placeholder={"להדביק כאן!\u200f"} />
       {error && <p className="error" role="alert">{error}</p>}
       {result && steps && (
         <div className="paste-preview">
