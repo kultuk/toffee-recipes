@@ -170,7 +170,7 @@ function SuggestButton({ r }: { r: RecipeCard }) {
   }
   return (
     <button type="button" className="ink" disabled={busy} onClick={click}>
-      {on ? 'הצעה לעמוד הראשי' : 'ביטול ההצעה'}
+      {!on ? 'ביטול ההצעה' : localStorage.getItem('toffee.admin') ? 'העלאה לעמוד הראשי' : 'הצעה לעמוד הראשי'}
     </button>
   );
 }

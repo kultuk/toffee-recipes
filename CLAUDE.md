@@ -126,7 +126,8 @@ Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before wri
   Ingredient lines are read by `src/lib/amountText.ts`: a number, or a unit word without one ("כף שמן",
   "חצי כוס"), makes a scalable amount with forms for 1, ½ and ¼.
 - Main page: "הצעה לעמוד הראשי" sets `waiting`; the owner (`users.admin`, set with `npx convex run users:setAdmin`)
-  approves on `/admin/` (`src/islands/Admin.tsx`, `convex/admin.ts`). Approving copies the recipe to `published`
+  approves on `/admin/` (`src/islands/Admin.tsx`, `convex/admin.ts`). An admin's own recipes skip that: every save
+  (new or edit, unless hidden) publishes at once (`publishNow` in `convex/recipes.ts`), and their button says "העלאה". Approving copies the recipe to `published`
   and runs the deploy workflow (`convex/rebuild.ts`, needs `GITHUB_TOKEN` on the deployment). Edits to a public
   recipe set `changed` and wait for approval; the main page keeps `published`. The build reads approved recipes
   with `getPublished()` (`src/lib/api.ts`) for the main page, `/recipes/<slug>/` and `og/<slug>.jpg`.

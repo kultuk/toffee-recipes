@@ -97,6 +97,18 @@ export async function deleteRecipe(ctx: MutationCtx, r: Doc<'recipes'>) {
 
 export const rebuildSoon = (ctx: MutationCtx) => ctx.scheduler.runAfter(0, internal.rebuild.run, {});
 
+// Onto the main page as it is now: the owner's approval, and every save of the owner's own recipes
+export async function publishNow(ctx: MutationCtx, r: Doc<'recipes'>) {
+  await dropImage(ctx, r.published?.imageId, r.imageId);
+  await ctx.db.patch('recipes', r._id, {
+    status: 'public',
+    changed: false,
+    note: undefined,
+    published: { title: r.title, tags: r.tags, steps: r.steps, imageId: r.imageId, at: r.published?.at ?? Date.now() },
+  });
+  await rebuildSoon(ctx);
+}
+
 export const bySlug = (ctx: QueryCtx, slug: string) =>
   ctx.db.query('recipes').withIndex('by_slug', (q) => q.eq('slug', slug)).unique();
 
@@ -289,8 +301,9 @@ export const save = mutation({
 
     if (!r) {
       const slug = randomId();
-      await ctx.db.insert('recipes', { ...fields, slug, authorId: user._id, status: 'link', imageId: args.imageId ?? undefined });
+      const id = await ctx.db.insert('recipes', { ...fields, slug, authorId: user._id, status: 'link', imageId: args.imageId ?? undefined });
       await countRecipe(ctx, user._id, 1);
+      if (user.admin) await publishNow(ctx, (await ctx.db.get('recipes', id))!); // the owner's recipes need no approval
       return slug;
     }
     // The main page keeps the approved version (and its photo) until the owner approves the change
@@ -300,7 +313,8 @@ export const save = mutation({
       ...(args.imageId !== undefined && { imageId: args.imageId ?? undefined }),
       ...(r.status === 'public' && { changed: true, note: undefined }), // a new change to approve
     });
-    if (r.status === 'public' && !r.changed) {
+    if (user.admin && r.status !== 'hidden') await publishNow(ctx, (await ctx.db.get('recipes', r._id))!);
+    else if (r.status === 'public' && !r.changed) {
       await notify(ctx, 'admins', { title: 'שינוי במתכון מחכה לאישור', body: `${fields.title} · ${user.name}`, path: 'admin/' }, user._id);
     }
     return r.slug;
@@ -329,7 +343,8 @@ export const suggest = mutation({
     const r = await bySlug(ctx, slug);
     if (!user || !r || r.authorId !== user._id) throw new ConvexError('המתכון לא נמצא');
     if (on) await limit(ctx, 'suggest', user._id);
-    if (on && r.status === 'link') {
+    if (on && r.status === 'link' && user.admin) await publishNow(ctx, r);
+    else if (on && r.status === 'link') {
       await ctx.db.patch('recipes', r._id, { status: 'waiting', note: undefined });
       await notify(ctx, 'admins', { title: 'מתכון חדש מחכה לאישור', body: `${r.title} · ${user.name}`, path: 'admin/' }, user._id);
     } else if (!on && r.status === 'waiting') await ctx.db.patch('recipes', r._id, { status: 'link' });

@@ -130,6 +130,24 @@ describe('the main page', () => {
     expect((await dana.query(api.recipes.mine))[0].status).toBe('public');
   });
 
+  test("the owner's own recipes go straight to the main page, edits too", async () => {
+    const t = setup();
+    const owner = await signedIn(t, 'owner', true);
+    const slug = await owner.mutation(api.recipes.save, recipe());
+    expect((await owner.query(api.recipes.mine))[0].status).toBe('public');
+    expect((await t.query(api.recipes.published)).map((r) => r.title)).toEqual(['עוגה']);
+
+    await owner.mutation(api.recipes.save, { ...recipe('עוגה טובה'), slug });
+    const [mine] = await owner.query(api.recipes.mine);
+    expect([mine.status, mine.changed]).toEqual(['public', false]);
+    expect((await t.query(api.recipes.published)).map((r) => r.title)).toEqual(['עוגה טובה']);
+    expect((await owner.query(api.admin.overview)).waiting).toEqual([]);
+
+    await owner.mutation(api.admin.hide, { slug, hidden: true });
+    await owner.mutation(api.recipes.save, { ...recipe('עוגה מוסתרת'), slug });
+    expect((await owner.query(api.recipes.mine))[0].status).toBe('hidden');
+  });
+
   test('the request can be taken back', async () => {
     const t = setup();
     const dana = await signedIn(t, 'dana');
@@ -761,8 +779,7 @@ describe('push notifications', () => {
     await dana.mutation(api.recipes.save, { ...recipe('עוגה 3'), slug }); // still the same change: no more
     await owner.mutation(api.admin.reject, { slug, note: 'חסרה תמונה' });
     await t.mutation(api.reports.report, { slug, reason: 'ספאם' });
-    const own = await owner.mutation(api.recipes.save, recipe('של המנהל'));
-    await owner.mutation(api.recipes.suggest, { slug: own, on: true }); // the owner isn't told of their own
+    await owner.mutation(api.recipes.save, recipe('של המנהל')); // on the main page at once, nobody told
     expect(await sent(t)).toEqual([
       ['מתכון חדש מחכה לאישור', ['owner']],
       ['המתכון שלך אושר לעמוד הראשי', ['dana']],

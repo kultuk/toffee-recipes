@@ -4,7 +4,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import type { Doc } from './_generated/dataModel';
 import { RECIPE_QUOTA_STEP, currentUser, deleteUserContent, quotaOf, recipeCount, signOutEverywhere } from './users';
 import { siteLimitsReached } from './limits';
-import { bySlug, dropImage, rebuildSoon } from './recipes';
+import { bySlug, dropImage, publishNow, rebuildSoon } from './recipes';
 import { notify } from './push';
 
 async function requireAdmin(ctx: QueryCtx) {
@@ -83,14 +83,7 @@ export const approve = mutation({
     const r = await target(ctx, slug);
     if (r.status !== 'waiting' && !(r.status === 'public' && r.changed)) throw new ConvexError('אין מה לאשר');
     if (r.updatedAt !== seen) throw new ConvexError('המתכון השתנה מאז שפתחת אותו. כדאי לפתוח אותו שוב לפני האישור.');
-    await dropImage(ctx, r.published?.imageId, r.imageId);
-    await ctx.db.patch('recipes', r._id, {
-      status: 'public',
-      changed: false,
-      note: undefined,
-      published: { title: r.title, tags: r.tags, steps: r.steps, imageId: r.imageId, at: r.published?.at ?? Date.now() },
-    });
-    await rebuildSoon(ctx);
+    await publishNow(ctx, r);
     await notify(ctx, r.authorId, {
       title: r.status === 'waiting' ? 'המתכון שלך אושר לעמוד הראשי' : 'השינויים במתכון שלך אושרו',
       body: `${r.title}. הוא יופיע שם בעוד כמה דקות.`,
