@@ -188,7 +188,7 @@ function Card({ r, i, count }: { r: RecipeCard; i: number; count: number | undef
         <div className="text">
           <h2>{r.title}</h2>
           <p>{r.ingredientCount} מצרכים · {r.stepCount} שלבים · עודכן ב-{dateText(r.updatedAt)}</p>
-          <span className={`status ${r.status}`}>{STATUS_TEXT[r.status]}</span>
+          {r.status !== 'link' && <span className={`status ${r.status}`}>{STATUS_TEXT[r.status]}</span>}
           {r.changed && <p className="status-note">השינויים האחרונים ממתינים לאישור. בינתיים בעמוד הראשי מופיעה הגרסה הקודמת.</p>}
           {r.note !== null && !r.changed && (
             <p className="status-note">
