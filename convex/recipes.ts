@@ -364,6 +364,7 @@ export const published = query({
     imageUrl: v.union(v.string(), v.null()),
     at: v.number(),
     author: v.object({ name: v.string(), profileId: v.string() }),
+    byOwner: v.boolean(), // an admin's recipe: shown like the owner's own, without "מתכון של"
   })),
   handler: async (ctx) => {
     const rows = await ctx.db.query('recipes').withIndex('by_status', (q) => q.eq('status', 'public')).take(1000);
@@ -378,6 +379,7 @@ export const published = query({
         imageUrl: p.imageId ? await ctx.storage.getUrl(p.imageId) : null,
         at: p.at,
         author: { name: author?.name ?? '', profileId: author?.profileId ?? '' },
+        byOwner: author?.admin === true,
       };
     }));
   },

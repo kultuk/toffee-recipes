@@ -13,7 +13,7 @@ export async function getStaticPaths() {
   }));
   const users = (await getPublished()).map((r) => ({
     params: { id: r.slug },
-    props: { title: r.title, steps: r.steps, tags: r.tags, image: undefined, imageUrl: r.imageUrl, author: r.author },
+    props: { title: r.title, steps: r.steps, tags: r.tags, image: undefined, imageUrl: r.imageUrl, author: r.byOwner ? null : r.author },
   }));
   return [...own, ...users];
 }

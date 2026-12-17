@@ -17,7 +17,7 @@ interface Card {
 const own: Card[] = (await getCollection('recipes')).map((r) => ({ id: r.id, ...r.data }));
 const users: Card[] = (await getPublished()).map((r) => ({
   id: r.slug, title: r.title, tags: r.tags, steps: r.steps, imageUrl: r.imageUrl,
-  added: new Date(new Date(r.at).toISOString().slice(0, 10)), order: 1000, author: r.author.name,
+  added: new Date(new Date(r.at).toISOString().slice(0, 10)), order: 1000, author: r.byOwner ? undefined : r.author.name,
 }));
 const recipes = [...own, ...users].sort((a, b) => b.added.getTime() - a.added.getTime() || a.order - b.order);
 const date = (d: Date) => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
