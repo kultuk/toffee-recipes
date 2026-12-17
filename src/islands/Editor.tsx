@@ -1,6 +1,6 @@
 // Write or edit a recipe: a title, tags, a photo, and steps, each with the ingredients it adds
 // (the same shape as the table). An ingredient that starts with a number doubles with the page.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Backend, errorText, useOwnRecipe, useRemoveRecipe, useSaveRecipe, useSession, type RecipeInput } from './backend';
 import { TagInput } from './TagInput';
 import { isTag } from '../../convex/tags';
@@ -9,6 +9,9 @@ import { SignInGate } from './SignIn';
 import { scale } from '../lib/scale';
 import { parseAmount } from '../lib/amountText';
 import { myUrl, recipeUrl } from '../lib/api';
+import { readRecipe, type ImportedRecipe } from '../lib/importRecipe';
+import { tableHtml, enableDrag } from '../lib/table';
+import { PROMPT } from '../lib/recipePrompt';
 
 type Amount = RecipeInput['steps'][number]['do'];
 // Each line keeps the stored amount it came from, so editing doesn't lose its extra forms
@@ -52,6 +55,129 @@ async function shrink(file: File): Promise<Blob> {
   throw new Error('photo');
 }
 
+// The prompt for an AI chat (as on /format/); without clipboard permission, the older copy command
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+    area.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  }
+}
+
+function CopyPrompt() {
+  const [state, setState] = useState<'' | 'done' | 'failed'>('');
+  async function copy() {
+    setState((await copyText(PROMPT)) ? 'done' : 'failed');
+    setTimeout(() => setState(''), 2500);
+  }
+  return (
+    <button type="button" className="ink" onClick={copy}>
+      {state === 'done' ? 'הועתק ✓' : state === 'failed' ? 'לא הצלחנו להעתיק' : 'העתקת פרומפט לבינה'}
+    </button>
+  );
+}
+
+// The recipe as YAML in the /format/ shape, for the "למתקדמים" mode. An amount keeps its stored form
+// (vegan, fixed amounts…) while its text is unchanged, so switching modes loses nothing.
+async function toYaml(title: string, tags: string[], steps: StepDraft[]): Promise<string> {
+  const { Document } = await import('yaml');
+  // Key order differs once stored, so compare with sorted keys
+  const sorted = (_: string, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
+  // A plain line where reading it again gives the same amount ("2 כוסות קמח"); the full form only for more
+  const amount = ({ text, from }: Line): Amount => {
+    const t = text.trim().replace(/\s+/g, ' ');
+    if (from === undefined || typeof from === 'string' || plain(from) !== t || same(from, parseAmount(t))) return t;
+    return from;
+  };
+  const doc = new Document({
+    title: title.trim(),
+    tags,
+    steps: steps
+      .map((s) => ({ do: amount(s.do), add: s.add.filter((l) => l.text.trim()).map(amount) }))
+      .filter((s) => s.do || s.add.length),
+  });
+  (doc.get('tags', true) as { flow?: boolean }).flow = true;
+  return doc.toString({ lineWidth: 0, flowCollectionPadding: false });
+}
+
+// The recipe table as the recipe page will show it, with a quantity picker to check the doubling
+function TablePreview({ steps }: { steps: { do: Amount; add: Amount[] }[] }) {
+  const [factor, setFactor] = useState(1);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const html = tableHtml(steps as never);
+  useEffect(() => {
+    const box = tableRef.current;
+    if (!box) return;
+    box.querySelectorAll<HTMLElement>('[data-amount]').forEach((el) => { el.textContent = scale(JSON.parse(el.dataset.amount!), factor); });
+    const scroller = box.querySelector<HTMLElement>('.scroll');
+    if (scroller && !scroller.dataset.drag) { scroller.dataset.drag = '1'; enableDrag(scroller); }
+  }, [html, factor]);
+  return (
+    <>
+      <label className="row">
+        כמות:
+        <select value={factor} onChange={(e) => setFactor(Number(e.target.value))}>
+          {[0.5, 1, 2, 3].map((f) => <option key={f} value={f}>×{f}</option>)}
+        </select>
+        <span className="note">(לבדיקה שהכמויות מוכפלות נכון)</span>
+      </label>
+      <div className="table-preview" ref={tableRef} dangerouslySetInnerHTML={{ __html: html }} />
+    </>
+  );
+}
+
+// "למתקדמים": the recipe as YAML or JSON in the /format/ shape (e.g. from an AI chat), shown as the table
+function Advanced({ text, onText }: { text: string; onText: (t: string) => void }) {
+  const [result, setResult] = useState<ImportedRecipe | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!text.trim()) { setResult(null); setError(''); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      readRecipe(text).then(
+        (r) => { if (live) { setResult(r); setError(''); } },
+        (e: Error) => { if (live) { setResult(null); setError(e.message); } },
+      );
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [text]);
+
+  // Ingredients are read as the form reads them when saving, so the preview doubles the same way
+  const steps = result?.steps.map((s) => ({ do: s.do, add: s.add.map((a) => (typeof a === 'string' ? (parseAmount(a) as Amount) : a)) }));
+
+  return (
+    <div className="paste">
+      <p className="note">
+        מעתיקים את הפרומפט לצ'אט של הבינה המלאכותית, מוסיפים אחריו את המתכון, ומדביקים כאן את התשובה (YAML או JSON).{' '}
+        <a href={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}format/`} target="_blank">הסבר מלא</a>
+      </p>
+      <div className="row"><CopyPrompt /></div>
+      <textarea rows={12} dir="ltr" value={text} onChange={(e) => onText(e.target.value)} placeholder={'title: ...\ntags: [...]\nsteps:\n  - do: ...\n    add:\n      - ...'} />
+      {error && <p className="error" role="alert">{error}</p>}
+      {result && steps && (
+        <div className="paste-preview">
+          <h3>{result.title}</h3>
+          {result.tags.length > 0 && <p className="note">תגיות: {result.tags.join(', ')}</p>}
+          {result.dropped.length > 0 && <p className="note">תגיות שאינן ברשימה של האתר ולא יישמרו: {result.dropped.join(', ')}</p>}
+          <TablePreview steps={steps} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+const draftsOf = (r: ImportedRecipe): StepDraft[] =>
+  r.steps.map((s) => ({ key: nextKey++, do: line(s.do), add: s.add.length ? s.add.map(line) : [{ text: '' }] }));
+
 function Form({ slug }: { slug: string | null }) {
   const existing = useOwnRecipe(slug);
   const saveRecipe = useSaveRecipe();
@@ -64,6 +190,9 @@ function Form({ slug }: { slug: string | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(!slug);
+  // 'yaml' is "למתקדמים": the whole recipe as text, in place of the fields; each switch carries the recipe over
+  const [mode, setMode] = useState<'form' | 'yaml'>('form');
+  const [yamlText, setYamlText] = useState('');
 
   useEffect(() => {
     if (!existing || loaded) return;
@@ -85,6 +214,30 @@ function Form({ slug }: { slug: string | null }) {
       return next;
     });
 
+  async function toYamlMode() {
+    if (mode === 'yaml') return;
+    const filled = title.trim() || tags.length || steps.some((st) => st.do.text.trim() || st.add.some((l) => l.text.trim()));
+    setYamlText(filled ? await toYaml(title, tags, steps) : '');
+    setError('');
+    setMode('yaml');
+  }
+
+  async function toFormMode() {
+    if (mode === 'form') return;
+    if (yamlText.trim()) {
+      try {
+        const r = await readRecipe(yamlText);
+        setTitle(r.title);
+        setTags(r.tags);
+        setSteps(draftsOf(r));
+      } catch (err) {
+        if (!confirm(`${(err as Error).message}\n\nלחזור לטופס בלי מה שכתוב כאן?`)) return;
+      }
+    }
+    setError('');
+    setMode('form');
+  }
+
   async function pickPhoto(file: File | undefined) {
     if (!file) return;
     try {
@@ -99,7 +252,16 @@ function Form({ slug }: { slug: string | null }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError('');
-    const clean = steps
+    let recipe = { title, tags, steps };
+    if (mode === 'yaml') {
+      try {
+        const r = await readRecipe(yamlText);
+        recipe = { title: r.title, tags: r.tags, steps: draftsOf(r) };
+      } catch (err) {
+        return setError((err as Error).message);
+      }
+    }
+    const clean = recipe.steps
       .map((s) => ({ do: s.do, add: s.add.filter((l) => l.text.trim()) }))
       .filter((s) => s.do.text.trim() || s.add.length);
     if (clean.some((s) => !s.do.text.trim())) return setError('לכל שלב צריך הוראה (מה עושים)');
@@ -108,8 +270,8 @@ function Form({ slug }: { slug: string | null }) {
     try {
       const saved = await saveRecipe({
         slug: slug ?? undefined,
-        title,
-        tags,
+        title: recipe.title,
+        tags: recipe.tags,
         steps: clean.map((s) => ({ do: keepOrText(s.do), add: s.add.map(toAmount) })),
         photo,
       });
@@ -132,62 +294,90 @@ function Form({ slug }: { slug: string | null }) {
     }
   }
 
+  // The steps as they will be saved, for the table preview (an instruction that is still empty shows as blank)
+  const formSteps = steps
+    .map((st) => ({ do: keepOrText(st.do), add: st.add.filter((l) => l.text.trim()).map(toAmount) }))
+    .filter((st) => st.do || st.add.length);
+
+  const photoField = (
+    <div className="field">
+      <span>תמונה (לא חובה)</span>
+      {preview && <img className="preview ink" src={preview} alt="" />}
+      <div className="row">
+        <label className="button ink">
+          {preview ? 'החלפת תמונה' : 'בחירת תמונה'}
+          <input type="file" accept="image/*" hidden onChange={(e) => pickPhoto(e.target.files?.[0])} />
+        </label>
+        {preview && (
+          <button type="button" className="ink" onClick={() => { setPhoto(null); setPreview(null); }}>הסרת התמונה</button>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <form className="editor" onSubmit={submit}>
-      <label className="field">
-        <span>שם המתכון</span>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={80} />
-      </label>
-      <div className="field">
-        <span>תגיות</span>
-        <TagInput value={tags} onChange={setTags} />
+      <div className="tabs" role="tablist">
+        <button type="button" role="tab" className="ink" aria-selected={mode === 'form'} onClick={toFormMode}>טופס</button>
+        <button type="button" role="tab" className="ink" aria-selected={mode === 'yaml'} onClick={toYamlMode}>למתקדמים: הדבקה</button>
       </div>
-
-      <div className="field">
-        <span>תמונה (לא חובה)</span>
-        {preview && <img className="preview ink" src={preview} alt="" />}
-        <div className="row">
-          <label className="button ink">
-            {preview ? 'החלפת תמונה' : 'בחירת תמונה'}
-            <input type="file" accept="image/*" hidden onChange={(e) => pickPhoto(e.target.files?.[0])} />
+      {mode === 'yaml' ? (
+        <>
+          <Advanced text={yamlText} onText={setYamlText} />
+          {photoField}
+        </>
+      ) : (
+        <>
+          <label className="field">
+            <span>שם המתכון</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={80} />
           </label>
-          {preview && (
-            <button type="button" className="ink" onClick={() => { setPhoto(null); setPreview(null); }}>הסרת התמונה</button>
-          )}
-        </div>
-      </div>
+          <div className="field">
+            <span>תגיות</span>
+            <TagInput value={tags} onChange={setTags} />
+          </div>
 
-      <h2>שלבים</h2>
-      <p className="note">בכל שלב: מה עושים, ואילו מצרכים מוסיפים בו. כמות בתחילת השורה ("2 כוסות קמח") תוכפל כשמכפילים את המתכון.</p>
-      <ol className="steps">
-        {steps.map((s, i) => (
-          <li key={s.key} className="step-card ink">
-            <div className="step-head">
-              <strong>שלב {i + 1}</strong>
-              <span className="row">
-                <button type="button" className="ink small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="הזזה למעלה">↑</button>
-                <button type="button" className="ink small" disabled={i === steps.length - 1} onClick={() => move(i, 1)} aria-label="הזזה למטה">↓</button>
-                <button type="button" className="ink small" disabled={steps.length === 1} onClick={() => setSteps((all) => all.filter((_, j) => j !== i))} aria-label="מחיקת השלב">✕</button>
-              </span>
-            </div>
-            <label className="field">
-              <span>מה עושים</span>
-              <textarea rows={2} value={s.do.text} onChange={(e) => change(i, (x) => ({ ...x, do: { ...x.do, text: e.target.value } }))} placeholder="לערבב בקערה" />
-            </label>
-            <div className="field">
-              <span>מצרכים שמוסיפים בשלב הזה</span>
-              {s.add.map((l, j) => (
-                <div className="row" key={j}>
-                  <input value={l.text} placeholder="2 כוסות קמח" onChange={(e) => change(i, (x) => ({ ...x, add: x.add.map((y, k) => (k === j ? { ...y, text: e.target.value } : y)) }))} />
-                  <button type="button" className="ink small" onClick={() => change(i, (x) => ({ ...x, add: x.add.filter((_, k) => k !== j) }))} aria-label="מחיקת המצרך">✕</button>
+          {photoField}
+
+          <h2>שלבים</h2>
+          <p className="note">בכל שלב: מה עושים, ואילו מצרכים מוסיפים בו. כמות בתחילת השורה ("2 כוסות קמח") תוכפל כשמכפילים את המתכון.</p>
+          <ol className="steps">
+            {steps.map((s, i) => (
+              <li key={s.key} className="step-card ink">
+                <div className="step-head">
+                  <strong>שלב {i + 1}</strong>
+                  <span className="row">
+                    <button type="button" className="ink small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="הזזה למעלה">↑</button>
+                    <button type="button" className="ink small" disabled={i === steps.length - 1} onClick={() => move(i, 1)} aria-label="הזזה למטה">↓</button>
+                    <button type="button" className="ink small" disabled={steps.length === 1} onClick={() => setSteps((all) => all.filter((_, j) => j !== i))} aria-label="מחיקת השלב">✕</button>
+                  </span>
                 </div>
-              ))}
-              <button type="button" className="link" onClick={() => change(i, (x) => ({ ...x, add: [...x.add, { text: '' }] }))}>+ מצרך</button>
+                <label className="field">
+                  <span>מה עושים</span>
+                  <textarea rows={2} value={s.do.text} onChange={(e) => change(i, (x) => ({ ...x, do: { ...x.do, text: e.target.value } }))} placeholder="לערבב בקערה" />
+                </label>
+                <div className="field">
+                  <span>מצרכים שמוסיפים בשלב הזה</span>
+                  {s.add.map((l, j) => (
+                    <div className="row" key={j}>
+                      <input value={l.text} placeholder="2 כוסות קמח" onChange={(e) => change(i, (x) => ({ ...x, add: x.add.map((y, k) => (k === j ? { ...y, text: e.target.value } : y)) }))} />
+                      <button type="button" className="ink small" onClick={() => change(i, (x) => ({ ...x, add: x.add.filter((_, k) => k !== j) }))} aria-label="מחיקת המצרך">✕</button>
+                    </div>
+                  ))}
+                  <button type="button" className="link" onClick={() => change(i, (x) => ({ ...x, add: [...x.add, { text: '' }] }))}>+ מצרך</button>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <button type="button" className="ink" onClick={() => setSteps((all) => [...all, emptyStep()])}>+ שלב</button>
+          {formSteps.length > 0 && (
+            <div className="paste-preview">
+              <h2>תצוגה מקדימה</h2>
+              <TablePreview steps={formSteps} />
             </div>
-          </li>
-        ))}
-      </ol>
-      <button type="button" className="ink" onClick={() => setSteps((all) => [...all, emptyStep()])}>+ שלב</button>
+          )}
+        </>
+      )}
 
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row actions">

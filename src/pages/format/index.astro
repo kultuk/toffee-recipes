@@ -1,0 +1,73 @@
+---
+// The paste format for recipes, with a ready prompt to copy into any AI chat (src/lib/recipePrompt.ts)
+import Base from '../../layouts/Base.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import { EXAMPLE, PROMPT, PROMPT_PARTS } from '../../lib/recipePrompt';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<Base title="הכנסה מהירה של מתכון | המתכונים של טופי">
+  <SiteHeader link />
+  <article class="format">
+    <h1>הכנסה מהירה של מתכון</h1>
+    <p>
+      יש לך מתכון מאתר, מהודעה או משיחה עם בינה מלאכותית? אפשר להפוך אותו למתכון באתר בלי להקליד כל שלב מחדש:
+    </p>
+    <ol>
+      <li>מעתיקים את ההנחיה שבהמשך, ומדביקים אותה בצ'אט של הבינה המלאכותית שלך (<span dir="ltr">ChatGPT, Claude, Gemini…</span>).</li>
+      <li>מדביקים מיד אחריה את המתכון (טקסט, קישור, או צילום מסך אם הצ'אט מקבל תמונות), ושולחים.</li>
+      <li>מעתיקים את התשובה, ופותחים <a href={`${base}edit/`}>מתכון חדש</a>. ב"למתקדמים: הדבקת מתכון מוכן" מדביקים, בודקים בטבלה שהכול נכון, ומעבירים לטופס.</li>
+      <li>מוסיפים תמונה אם רוצים, ושומרים.</li>
+    </ol>
+
+    <h2>ההנחיה לבינה המלאכותית</h2>
+    <div class="prompt-box ink">
+      <button type="button" class="copy ink" id="copy">העתקת ההנחיה</button>
+      <div id="prompt" data-text={PROMPT}>
+        <pre>{PROMPT_PARTS[0]}</pre>
+        <pre class="yaml" dir="ltr">{PROMPT_PARTS[1]}</pre>
+        <pre>{PROMPT_PARTS[2]}</pre>
+      </div>
+    </div>
+
+    <h2>המבנה</h2>
+    <p>מתכון הוא שם, תגיות ורשימת שלבים. בכל שלב: מה עושים (<code>do</code>), ואילו מצרכים נכנסים בו לראשונה (<code>add</code>). כך בדיוק הוא מוצג בטבלה: עמודה לכל שלב, ושורה לכל מצרך.</p>
+    <pre class="example yaml ink" dir="ltr">{EXAMPLE}</pre>
+    <ul>
+      <li><code>title</code>: שם המתכון.</li>
+      <li><code>tags</code>: תגיות מהרשימה של האתר. תגית שאינה ברשימה לא תישמר.</li>
+      <li><code>steps</code>: השלבים לפי הסדר. שלב בלי מצרכים חדשים: <code>add: []</code>.</li>
+      <li>מצרך שמתחיל בכמות ("2 כוסות קמח", "חצי כוס סוכר", "כף שמן") יוכפל כשמכפילים את המתכון. מצרך בלי כמות ("קורט מלח") נשאר כמו שהוא. הוראות לא מוכפלות אף פעם.</li>
+      <li>אפשר להדביק גם JSON באותו מבנה.</li>
+    </ul>
+  </article>
+</Base>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('#copy')!;
+  button.addEventListener('click', async () => {
+    const text = document.querySelector<HTMLElement>('#prompt')!.dataset.text!;
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = 'הועתק ✓';
+    } catch {
+      // No clipboard permission: select the text so it can be copied by hand
+      getSelection()!.selectAllChildren(document.querySelector('#prompt')!);
+      button.textContent = 'סומן, אפשר להעתיק';
+    }
+    setTimeout(() => (button.textContent = 'העתקת ההנחיה'), 2500);
+  });
+</script>
+
+<style>
+  .format { max-width: 42rem; margin: 0 auto; }
+  .format h1 { text-align: center; }
+  .format h2 { font-size: 2rem; margin: 1.5rem 0 .5rem; }
+  .format li { margin-bottom: .35rem; }
+  .prompt-box { position: relative; background: #fff; padding: 1rem; }
+  .copy { font: inherit; padding: .45rem 1.2rem; cursor: pointer; background: #6b2f14; color: #fff; margin-bottom: .75rem; }
+  .format pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-size: .9rem; line-height: 1.5; font-family: inherit; }
+  #prompt { max-height: 22rem; overflow-y: auto; }
+  .format pre.yaml { font-family: ui-monospace, monospace; margin: .25rem 0 .75rem; }
+  .example { background: #fff; padding: 1rem; font-family: ui-monospace, monospace; }
+  .format code { font-family: ui-monospace, monospace; background: #f3e6d0; padding: 0 .25rem; }
+</style>

@@ -87,3 +87,13 @@ button.link.danger { color: #b3261e; }
 .user-actions { display: inline-flex; gap: .4rem; }
 .site-limits { margin: 1rem auto; max-width: 40rem; padding: .75rem 1rem; border: 2px solid #b3261e; background: #fdecea; color: #7a1d16; }
 .site-limits p { margin: .25rem 0; }
+
+/* Editor: "למתקדמים" mode, the recipe as YAML in the /format/ shape */
+.paste { display: grid; gap: .75rem; }
+.paste textarea { font-family: ui-monospace, monospace !important; font-size: .85rem; }
+.paste-preview { display: grid; gap: .6rem; justify-items: start; }
+.paste-preview h3 { margin: 0; font-size: 1.8rem; }
+.paste-preview select { font: inherit; padding: .2rem .4rem; }
+.table-preview { max-width: 100%; }
+.paste > .note + .row { margin: .35rem 0; }
+.editor > .tabs { margin: 0; }

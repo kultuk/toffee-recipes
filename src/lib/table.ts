@@ -12,16 +12,18 @@ export function tableHtml(steps: Step[]): string {
   const ingredients = steps.flatMap((s) => s.add);
   const total = ingredients.length;
   let count = 0;
-  const spans = steps.map((s) => (count += s.add.length));
+  // A step before any ingredient ("לחמם תנור") still gets the first row, or it would not show
+  const added = steps.map((s) => (count += s.add.length));
+  const spans = added.map((n) => Math.max(1, n));
   const head = `<tr><th class="ing">מצרכים</th>${steps.map((_, i) => `<th data-head="${i}">שלב ${i + 1}</th>`).join('')}</tr>`;
   const rows = ingredients.map((name, row) => {
     const cells = steps.map((s, i) => {
       let html = '';
-      if (row === 0 && spans[i] > 0) html += `<td class="step" rowspan="${spans[i]}" data-step="${i}"${data(s.do)}>${esc(scale(s.do, 1))}</td>`;
+      if (row === 0) html += `<td class="step" rowspan="${spans[i]}" data-step="${i}"${data(s.do)}>${esc(scale(s.do, 1))}</td>`;
       if (row >= spans[i]) html += `<td class="empty${row >= (spans[i + 1] ?? total) ? ' open' : ''}"></td>`;
       return html;
     });
-    const from = spans.findIndex((n) => row < n);
+    const from = added.findIndex((n) => row < n);
     return `<tr><th class="ing" scope="row"${data(name)} data-from="${from}">${esc(scale(name, 1))}</th>${cells.join('')}</tr>`;
   });
   return `<div class="frame ink"><div class="scroll"><table class="recipe-table"><thead>${head}</thead><tbody>${rows.join('')}</tbody></table></div></div>`;

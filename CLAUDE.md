@@ -12,7 +12,7 @@ Static recipe site (Astro), Hebrew and right-to-left. The owner's recipes are YA
 ## Layout
 - `src/data/recipes/*.yaml`: one recipe per file (`title`, `added` date, `order`, `steps[]` with `do` and optional `add`). The main page lists newest `added` first (`order` breaks ties) and shows the date on each card.
 - `src/lib/table.ts` (`tableHtml`, drawn by `src/components/RecipeTable.astro` and by user recipe pages; styles in `src/styles/table.css`): tabular layout. One instruction per column; each step cell spans
-  every ingredient added so far, with one light-bordered empty cell
+  every ingredient added so far (a step before any ingredient gets the first row), with one light-bordered empty cell
   per remaining row below. With a mouse the table drags sideways and shows a scrollbar that is always visible; when it is wider than the screen, arrow buttons above it (`#back`, `#fwd` in the recipe page) scroll it, which also covers Firefox, where the scrollbar can stay hidden.
 - `astro.config.mjs`: `site` and `base` come from `GITHUB_REPOSITORY`. Prefix internal links with `import.meta.env.BASE_URL`.
 - `.github/workflows/deploy.yml`: deploys to GitHub Pages on push to `main`.
@@ -99,6 +99,13 @@ Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before wri
 - `src/components/RecipeBody.astro` + `src/lib/recipePage.ts` (`initRecipePage`) serve both the built recipe
   pages and `/r/?id=` (a user recipe drawn in the browser). `/edit/` is the editor (`src/islands/Editor.tsx`);
   an ingredient starting with a number doubles, an instruction never does.
+- Quick entry: `/format/` describes the paste format (title, tags, steps with `do`/`add`, ingredients as plain lines)
+  and gives a prompt to copy into any AI chat (`src/lib/recipePrompt.ts`, includes the tag list). The editor has two
+  modes (tabs): "טופס" and "למתקדמים: הדבקה" (`Advanced` in `Editor.tsx`), which replaces the title, tags and steps
+  with one YAML box (copy-prompt button, table preview with a quantity picker; the photo stays). Each switch carries the
+  recipe over: form → YAML with `toYaml` (plain lines; a full amount object only when it holds more, e.g. vegan),
+  YAML → form with `src/lib/importRecipe.ts` (YAML or JSON, a ```yaml block, lost indentation, the owner's amount
+  objects). Saving works from either mode. Both modes show the table preview (`TablePreview`) under the steps.
 - `/u/?id=` (`src/islands/UserPage.tsx`): a user's page, by link only: name and recipes that aren't hidden. For the
   user themself it is also where they manage everything (recipes with state, editing, suggesting, share link, "עריכת פרטים"
   (a `<dialog>` with name and the favourites-public switch, saved by `users.saveSettings`; put later settings there),
