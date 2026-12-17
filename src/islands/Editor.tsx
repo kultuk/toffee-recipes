@@ -156,11 +156,16 @@ function Advanced({ text, onText }: { text: string; onText: (t: string) => void 
 
   return (
     <div className="paste">
+      <ol className="note how">
+        <li>מעתיקים את הפרומפט: <CopyPrompt /></li>
+        <li>מדביקים אותו בצ'אט של הבינה המלאכותית.</li>
+        <li>מוסיפים אחריו את המתכון (טקסט, קישור או צילום מסך), ושולחים.</li>
+        <li>מדביקים כאן את התשובה, ובודקים בטבלה שהכול נכון.</li>
+        <li>שומרים.</li>
+      </ol>
       <p className="note">
-        מעתיקים את הפרומפט לצ'אט של הבינה המלאכותית, מוסיפים אחריו את המתכון, ומדביקים כאן את התשובה (YAML או JSON).{' '}
         <a href={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}format/`} target="_blank">הסבר מלא</a>
       </p>
-      <div className="row"><CopyPrompt /></div>
       <textarea rows={12} dir="ltr" value={text} onChange={(e) => onText(e.target.value)} placeholder={'title: ...\ntags: [...]\nsteps:\n  - do: ...\n    add:\n      - ...'} />
       {error && <p className="error" role="alert">{error}</p>}
       {result && steps && (

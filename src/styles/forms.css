@@ -95,5 +95,6 @@ button.link.danger { color: #b3261e; }
 .paste-preview h3 { margin: 0; font-size: 1.8rem; }
 .paste-preview select { font: inherit; padding: .2rem .4rem; }
 .table-preview { max-width: 100%; }
-.paste > .note + .row { margin: .35rem 0; }
+.paste .how { margin: 0; padding-inline-start: 1.4rem; display: grid; gap: .5rem; }
+.paste .how button { margin-inline-start: .35rem; padding: .3rem 1rem; }
 .editor > .tabs { margin: 0; }
