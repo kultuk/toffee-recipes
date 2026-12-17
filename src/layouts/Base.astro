@@ -12,6 +12,7 @@ const imageUrl = new URL(base + ogImage, site).href;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="build" content={import.meta.env.BUILD_ID} />
     <title>{title}</title>
     {noindex && <meta name="robots" content="noindex" />}
     <!-- Link previews (WhatsApp, Facebook, Telegram, X…) -->
@@ -26,24 +27,58 @@ const imageUrl = new URL(base + ogImage, site).href;
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/png" href={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}favicon.png`} />
     <link rel="apple-touch-icon" href={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}apple-touch-icon.png`} />
+    <!-- Add to the home screen as an app (public/manifest.webmanifest) -->
+    <link rel="manifest" href={`${base}manifest.webmanifest`} />
+    <meta name="theme-color" content="#fbf6ee" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="מתכוני טופי" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   </head>
   <body>
     <!-- Wobble for the hand-drawn ink borders (see .ink) -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <filter id="wobble"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" /><feDisplacementMap in="SourceGraphic" scale="3" /></filter>
     </svg>
+    <p id="new-version" class="no-print" role="status" hidden>יש גרסה חדשה של האתר. <button type="button">רענון</button></p>
+    <p id="offline" class="no-print" role="status" hidden>אין חיבור לאינטרנט. אפשר לקרוא את המתכונים שכבר נשמרו במכשיר.</p>
     <main><slot /></main>
     <footer class="no-print">
       נוצר באהבה על ידי <a href="https://x.com/kultuk" dir="ltr">kultuk</a> · <a href={`${base}privacy/`}>פרטיות</a>
     </footer>
   </body>
 </html>
+<script>
+  // Offline use: the service worker (built by src/offline/) saves the site and the user recipes already opened.
+  // Not in `npm run dev`, where files change all the time.
+  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+    navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch(() => {});
+    // A newer build took over in the background (a page left open for days, as installed apps are): offer
+    // a reload rather than reload by itself, which could cut into cooking mode
+    const mine = document.querySelector<HTMLMetaElement>('meta[name="build"]')!.content;
+    const fresh = document.querySelector<HTMLElement>('#new-version')!;
+    navigator.serviceWorker.addEventListener('controllerchange', () => navigator.serviceWorker.controller?.postMessage('build'));
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data?.build && e.data.build !== mine) fresh.hidden = false;
+    });
+    fresh.querySelector('button')!.addEventListener('click', () => location.reload());
+  }
+  const notice = document.querySelector<HTMLElement>('#offline')!;
+  const update = () => { notice.hidden = navigator.onLine; };
+  addEventListener('online', update);
+  addEventListener('offline', update);
+  update();
+</script>
 <style is:global>
   body { margin: 0; font-family: system-ui, Arial, sans-serif; line-height: 1.5; color: #222; background: #fbf6ee; }
   h1, h2 { font-family: 'Toffee', 'Amatic SC', David, serif; font-weight: 700; line-height: 1.2; color: var(--ink); }
   h1 { font-size: 3rem; color: var(--ink); }
   @media print { html, body { background: #fff; } h1 { color: #222; } }
   main { max-width: 70rem; margin: 0 auto; padding: 1rem; }
+  #new-version { position: sticky; top: 0; z-index: 21; margin: 0; padding: .4rem 1rem; text-align: center; font-size: .9rem; background: #fff3c4; color: #6b2f14; }
+  #new-version button { margin-inline-start: .5rem; padding: .15rem .8rem; border: 2px solid var(--ink); border-radius: 999px; background: #fff; font: inherit; cursor: pointer; }
+  #offline { position: sticky; top: 0; z-index: 20; margin: 0; padding: .5rem 1rem; text-align: center; font-size: .9rem; background: #f3e6d0; color: #6b2f14; }
   footer { text-align: center; padding: 1.5rem 1rem 2rem; font-size: .9rem; color: #7a6a5c; }
   footer a { color: var(--ink); }
   a { color: #8a4b08; }

@@ -1,7 +1,7 @@
 // The site's door to the backend for pages with login (React islands). Public pages use
 // src/lib/api.ts. A move away from Convex rewrites these two files and convex/, not the pages.
 import { useEffect, type ReactNode } from 'react';
-import { ConvexReactClient, useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { ConvexReactClient, useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { ConvexAuthProvider, useAuthActions } from '@convex-dev/auth/react';
 import { useSignInWithGoogle } from '@convex-dev/auth/methods/google/react';
 import { useOauth } from '@convex-dev/auth/methods/oauth/react';
@@ -28,7 +28,6 @@ export function Backend({ children }: { children: ReactNode }) {
 // loading the backend: "edit" for the author, the header's links. Only hints: the backend decides.
 const PROFILE_KEY = 'toffee.profileId';
 const ADMIN_KEY = 'toffee.admin';
-export const myProfileId = () => localStorage.getItem(PROFILE_KEY);
 const forget = () => { localStorage.removeItem(PROFILE_KEY); localStorage.removeItem(ADMIN_KEY); };
 
 export type Me = NonNullable<FunctionReturnType<typeof api.users.me>>;
@@ -58,14 +57,6 @@ export function useSignIn() {
   return { signIn: () => signIn({ redirectTo: location.href }), error: flowError };
 }
 
-export function useSignOut() {
-  const { signOut } = useAuthActions();
-  return async () => {
-    forget();
-    await signOut();
-  };
-}
-
 export interface RecipeInput {
   slug?: string;
   title: string;
@@ -84,14 +75,10 @@ export function useOwnRecipe(slug: string | null) {
 
 export function useSaveRecipe() {
   const save = useMutation(api.recipes.save);
-  const uploadUrl = useMutation(api.recipes.uploadUrl);
+  const upload = useAction(api.photos.upload);
   return async ({ photo, ...recipe }: RecipeInput): Promise<string> => {
     let imageId: Id<'_storage'> | null | undefined = photo === null ? null : undefined;
-    if (photo) {
-      const res = await fetch(await uploadUrl(), { method: 'POST', headers: { 'Content-Type': photo.type }, body: photo });
-      if (!res.ok) throw new Error('העלאת התמונה נכשלה');
-      imageId = (await res.json()).storageId;
-    }
+    if (photo) imageId = await upload({ bytes: await photo.arrayBuffer() });
     return await save({ ...recipe, imageId });
   };
 }
@@ -169,7 +156,7 @@ export function useAdminActions() {
     answerSpace: (profileId: string, approve: boolean) => answerSpace({ profileId, approve }),
     block: (profileId: string, blocked: boolean) => block({ profileId, blocked }),
     dismissReport: (id: Id<'reports'>) => dismiss({ id }),
-    approve: (slug: string) => approve({ slug }),
+    approve: (slug: string, seen: number) => approve({ slug, seen }),
     reject: (slug: string, note: string) => reject({ slug, note }),
     takeOff: (slug: string) => takeOff({ slug }),
     hide: (slug: string, hidden: boolean) => hide({ slug, hidden }),

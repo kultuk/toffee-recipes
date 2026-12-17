@@ -36,6 +36,12 @@ async function signedIn(t: T, name: string, admin = false) {
   return t.withIdentity(authTest.sessionIdentity(tokens));
 }
 
+// The owner approves the recipe as it is now (as if they had just opened it)
+async function approve(t: T, owner: Awaited<ReturnType<typeof signedIn>>, slug: string) {
+  const r = await t.run((ctx) => ctx.db.query('recipes').withIndex('by_slug', (q) => q.eq('slug', slug)).unique());
+  await owner.mutation(api.admin.approve, { slug, seen: r!.updatedAt });
+}
+
 const recipe = (title = 'עוגה') => ({
   title,
   tags: ['מתוק', ' מתוק ', ''],
@@ -109,8 +115,8 @@ describe('the main page', () => {
     const owner = await signedIn(t, 'owner', true);
     const slug = await dana.mutation(api.recipes.save, recipe());
 
-    await expect(dana.mutation(api.admin.approve, { slug })).rejects.toThrow('רק למנהלי האתר');
-    await expect(owner.mutation(api.admin.approve, { slug })).rejects.toThrow('אין מה לאשר');
+    await expect(dana.mutation(api.admin.approve, { slug, seen: 0 })).rejects.toThrow('רק למנהלי האתר');
+    await expect(owner.mutation(api.admin.approve, { slug, seen: 0 })).rejects.toThrow('אין מה לאשר');
 
     await dana.mutation(api.recipes.suggest, { slug, on: true });
     expect((await dana.query(api.recipes.mine))[0].status).toBe('waiting');
@@ -118,7 +124,7 @@ describe('the main page', () => {
     const overview = await owner.query(api.admin.overview);
     expect(overview.waiting.map((i) => [i.slug, i.kind])).toEqual([[slug, 'new']]);
 
-    await owner.mutation(api.admin.approve, { slug });
+    await approve(t, owner, slug);
     const published = await t.query(api.recipes.published);
     expect(published.map((r) => [r.slug, r.title, r.author.name])).toEqual([[slug, 'עוגה', 'dana']]);
     expect((await dana.query(api.recipes.mine))[0].status).toBe('public');
@@ -133,13 +139,27 @@ describe('the main page', () => {
     expect((await dana.query(api.recipes.mine))[0].status).toBe('link');
   });
 
+  test("an approval is for the version the owner opened, not one changed since", async () => {
+    const t = setup();
+    const dana = await signedIn(t, 'dana');
+    const owner = await signedIn(t, 'owner', true);
+    const slug = await dana.mutation(api.recipes.save, recipe());
+    await dana.mutation(api.recipes.suggest, { slug, on: true });
+    const seen = (await owner.query(api.admin.overview, {})).waiting[0].updatedAt;
+    vi.useFakeTimers({ now: Date.now() + 1000 });
+    await dana.mutation(api.recipes.save, { ...recipe('משהו אחר'), slug });
+    vi.useRealTimers();
+    await expect(owner.mutation(api.admin.approve, { slug, seen })).rejects.toThrow('המתכון השתנה');
+    expect((await t.query(api.recipes.get, { slug }))?.status).toBe('waiting');
+  });
+
   test('edits wait for approval; the main page keeps the approved version', async () => {
     const t = setup();
     const dana = await signedIn(t, 'dana');
     const owner = await signedIn(t, 'owner', true);
     const slug = await dana.mutation(api.recipes.save, recipe('ישן'));
     await dana.mutation(api.recipes.suggest, { slug, on: true });
-    await owner.mutation(api.admin.approve, { slug });
+    await approve(t, owner, slug);
 
     await dana.mutation(api.recipes.save, { ...recipe('חדש'), slug });
     expect((await t.query(api.recipes.get, { slug }))?.title).toBe('חדש'); // the link shows the edit
@@ -147,7 +167,7 @@ describe('the main page', () => {
     expect((await dana.query(api.recipes.mine))[0].changed).toBe(true);
     expect((await owner.query(api.admin.overview)).waiting.map((i) => i.kind)).toEqual(['change']);
 
-    await owner.mutation(api.admin.approve, { slug });
+    await approve(t, owner, slug);
     expect((await t.query(api.recipes.published))[0].title).toBe('חדש');
     expect((await dana.query(api.recipes.mine))[0].changed).toBe(false);
   });
@@ -164,7 +184,7 @@ describe('the main page', () => {
 
     await dana.mutation(api.recipes.suggest, { slug, on: true });
     expect((await dana.query(api.recipes.mine))[0].note).toBe(null); // a new request clears the old reason
-    await owner.mutation(api.admin.approve, { slug });
+    await approve(t, owner, slug);
     await dana.mutation(api.recipes.save, { ...recipe('שינוי'), slug });
     await owner.mutation(api.admin.reject, { slug, note: '' });
     mine = (await dana.query(api.recipes.mine))[0];
@@ -181,7 +201,7 @@ describe('the main page', () => {
     const owner = await signedIn(t, 'owner', true);
     const slug = await dana.mutation(api.recipes.save, recipe());
     await dana.mutation(api.recipes.suggest, { slug, on: true });
-    await owner.mutation(api.admin.approve, { slug });
+    await approve(t, owner, slug);
     await owner.mutation(api.admin.takeOff, { slug });
     expect(await t.query(api.recipes.published)).toEqual([]);
     expect((await dana.query(api.recipes.mine))[0].status).toBe('link');
@@ -199,7 +219,7 @@ describe('hiding', () => {
     const owner = await signedIn(t, 'owner', true);
     const slug = await dana.mutation(api.recipes.save, recipe());
     await dana.mutation(api.recipes.suggest, { slug, on: true });
-    await owner.mutation(api.admin.approve, { slug });
+    await approve(t, owner, slug);
     await owner.mutation(api.admin.hide, { slug, hidden: true });
 
     expect(await t.query(api.recipes.get, { slug })).toBe(null);
@@ -222,13 +242,13 @@ describe('photos', () => {
     const first = await photo(t);
     const slug = await dana.mutation(api.recipes.save, { ...recipe(), imageId: first });
     await dana.mutation(api.recipes.suggest, { slug, on: true });
-    await owner.mutation(api.admin.approve, { slug });
+    await approve(t, owner, slug);
 
     const second = await photo(t);
     await dana.mutation(api.recipes.save, { ...recipe(), slug, imageId: second });
     expect(await photoExists(t, first)).toBe(true); // the main page still shows it
 
-    await owner.mutation(api.admin.approve, { slug });
+    await approve(t, owner, slug);
     expect(await photoExists(t, first)).toBe(false);
     expect(await photoExists(t, second)).toBe(true);
   });
@@ -251,7 +271,7 @@ describe('photos', () => {
     const first = await photo(t);
     const slug = await dana.mutation(api.recipes.save, { ...recipe(), imageId: first });
     await dana.mutation(api.recipes.suggest, { slug, on: true });
-    await owner.mutation(api.admin.approve, { slug });
+    await approve(t, owner, slug);
     const second = await photo(t);
     await dana.mutation(api.recipes.save, { ...recipe(), slug, imageId: second });
     await dana.mutation(api.recipes.remove, { slug });
@@ -331,6 +351,36 @@ describe('limits', () => {
   });
 });
 
+describe('photo uploads', () => {
+  const jpeg = (size = 100) => { const b = new Uint8Array(size); b.set([0xff, 0xd8, 0xff]); return b.buffer; };
+
+  test('a signed-in user uploads a real photo and uses it', async () => {
+    const t = setup();
+    const dana = await signedIn(t, 'dana');
+    const imageId = await dana.action(api.photos.upload, { bytes: jpeg() });
+    const file = await t.run((ctx) => ctx.db.system.get('_storage', imageId));
+    expect(file?.contentType).toBe('image/jpeg');
+    await dana.mutation(api.recipes.save, { ...recipe(), imageId });
+  });
+
+  test('too large, not a photo, or signed out: nothing is stored', async () => {
+    const t = setup();
+    const dana = await signedIn(t, 'dana');
+    await expect(dana.action(api.photos.upload, { bytes: jpeg(1.5 * 1024 * 1024 + 1) })).rejects.toThrow('גדולה מדי');
+    const html = new TextEncoder().encode('<html><script>alert(1)</script></html>').buffer;
+    await expect(dana.action(api.photos.upload, { bytes: html })).rejects.toThrow('אינו תמונה');
+    await expect(t.action(api.photos.upload, { bytes: jpeg() })).rejects.toThrow('צריך להתחבר');
+    expect(await t.run((ctx) => ctx.db.system.query('_storage').collect())).toEqual([]);
+  });
+
+  test('uploads count against the per-user limit', async () => {
+    const t = setup();
+    const dana = await signedIn(t, 'dana');
+    for (let i = 0; i < 20; i++) await dana.action(api.photos.upload, { bytes: jpeg() });
+    await expect(dana.action(api.photos.upload, { bytes: jpeg() })).rejects.toThrow('יותר מדי פעולות');
+  });
+});
+
 describe('site-wide limits', () => {
   test('so many new recipes a day on the whole site, however many accounts', async () => {
     const t = setup();
@@ -363,7 +413,7 @@ describe('deleting an account', () => {
     const slug = await dana.mutation(api.recipes.save, { ...recipe(), imageId: first });
     await dana.mutation(api.recipes.save, recipe('שני'));
     await dana.mutation(api.recipes.suggest, { slug, on: true });
-    await owner.mutation(api.admin.approve, { slug });
+    await approve(t, owner, slug);
 
     await dana.mutation(api.users.deleteAccount, {});
     expect(await t.query(api.recipes.get, { slug })).toBe(null);
@@ -395,7 +445,7 @@ describe('blocking users', () => {
     const owner = await signedIn(t, 'owner', true);
     const slug = await dana.mutation(api.recipes.save, recipe());
     await dana.mutation(api.recipes.suggest, { slug, on: true });
-    await owner.mutation(api.admin.approve, { slug });
+    await approve(t, owner, slug);
 
     await owner.mutation(api.admin.block, { profileId: 'dana-page', blocked: true });
     expect(await dana.query(api.users.me)).toBe(null);

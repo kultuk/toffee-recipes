@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Backend, errorText, useDeleteAccount, useFavoriteCounts, useFavorites, useFavoritesOf, useMyRecipes, useProfile, useRequestSpace, useSaveSettings, useSession, useSetFavorite, useSuggest, type Me } from './backend';
 import { SignInGate } from './SignIn';
-import { STATUS_TEXT, absolute, adminUrl, dateText, editUrl, privacyUrl, profileUrl, recipeUrl, shareLink, type RecipeCard } from '../lib/api';
+import { STATUS_TEXT, absolute, dateText, editUrl, privacyUrl, profileUrl, recipeUrl, shareLink, type RecipeCard } from '../lib/api';
 import { PLACEHOLDER_COLORS } from '../lib/cards';
 import { HEART_PATH, favCountLabel } from '../lib/favCount';
 

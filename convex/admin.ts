@@ -73,13 +73,15 @@ export const overview = query({
   },
 });
 
-// Put the recipe, as it is now, on the main page
+// Put the recipe on the main page, as the owner saw it: `seen` is its updatedAt when they opened it,
+// so an author can't swap the content between the owner reading it and approving it
 export const approve = mutation({
-  args: { slug: v.string() },
+  args: { slug: v.string(), seen: v.number() },
   returns: v.null(),
-  handler: async (ctx, { slug }) => {
+  handler: async (ctx, { slug, seen }) => {
     const r = await target(ctx, slug);
     if (r.status !== 'waiting' && !(r.status === 'public' && r.changed)) throw new ConvexError('אין מה לאשר');
+    if (r.updatedAt !== seen) throw new ConvexError('המתכון השתנה מאז שפתחת אותו. כדאי לפתוח אותו שוב לפני האישור.');
     await dropImage(ctx, r.published?.imageId, r.imageId);
     await ctx.db.patch('recipes', r._id, {
       status: 'public',

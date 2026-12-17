@@ -19,6 +19,8 @@ const KIND_TEXT: Record<Item['kind'], string> = {
 function Row({ item, i }: { item: Item; i: number }) {
   const actions = useAdminActions();
   const [busy, setBusy] = useState(false);
+  // The version the owner opened (the list updates live; the opened page doesn't): approve only that one
+  const [seen, setSeen] = useState<number | null>(null);
   const run = (f: () => Promise<unknown>) => async () => {
     setBusy(true);
     try { await f(); } catch (err) { alert(errorText(err)); }
@@ -33,7 +35,7 @@ function Row({ item, i }: { item: Item; i: number }) {
   });
   return (
     <li className="ink">
-      <a className="card-link" href={recipeUrl(item.slug)} target="_blank">
+      <a className="card-link" href={recipeUrl(item.slug)} target="_blank" onClick={() => setSeen(item.updatedAt)}>
         {item.imageUrl ? (
           <img className="photo" src={item.imageUrl} alt="" loading="lazy" />
         ) : (
@@ -48,7 +50,7 @@ function Row({ item, i }: { item: Item; i: number }) {
       <div className="card-actions">
         {(item.kind === 'new' || item.kind === 'change') && (
           <>
-            <button type="button" className="ink primary" disabled={busy} onClick={run(() => actions.approve(item.slug))}>אישור</button>
+            <button type="button" className="ink primary" disabled={busy} onClick={run(() => actions.approve(item.slug, seen ?? item.updatedAt))}>אישור</button>
             <button type="button" className="ink" disabled={busy} onClick={reject}>דחייה</button>
           </>
         )}

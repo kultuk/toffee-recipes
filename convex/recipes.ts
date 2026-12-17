@@ -1,6 +1,6 @@
 import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
-import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import type { Doc, Id } from './_generated/dataModel';
 import { amount, status, step, type Amount, type Step } from './validators';
 import { countRecipe, currentUser, quotaOf, recipeCount } from './users';
@@ -218,16 +218,16 @@ function cleanSteps(steps: Step[]): Step[] {
   });
 }
 
-// An upload URL for a recipe photo (signed-in users only)
-export const uploadUrl = mutation({
+// Before a photo is stored (photos.upload): a signed-in user, within the upload limits
+export const allowUpload = internalMutation({
   args: {},
-  returns: v.string(),
+  returns: v.null(),
   handler: async (ctx) => {
     const user = await currentUser(ctx);
     if (!user) throw new ConvexError('צריך להתחבר');
     await limit(ctx, 'upload', user._id);
     if (!user.admin) await siteLimit(ctx, 'siteUpload');
-    return await ctx.storage.generateUploadUrl();
+    return null;
   },
 });
 

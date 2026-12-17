@@ -11,7 +11,7 @@ export default defineSchema({
     admin: v.optional(v.boolean()), // the site owner: approves recipes for the main page
     blocked: v.optional(v.boolean()), // blocked by the owner: can't sign in; their recipes and page are hidden
     recipeCount: v.optional(v.number()), // how many recipes the user has
-    recipeQuota: v.optional(v.number()), // how many recipes the user may have (default RECIPE_QUOTA_STEP)
+    recipeQuota: v.optional(v.number()), // how many recipes the user may have (default RECIPE_QUOTA_START)
     spaceRequestedAt: v.optional(v.number()), // asked the owner for RECIPE_QUOTA_STEP more
     favoritesPublic: v.optional(v.boolean()), // show their favourites on their page to anyone with its link
   })

@@ -16,6 +16,7 @@ import type * as favorites from "../favorites.js";
 import type * as ids from "../ids.js";
 import type * as limits from "../limits.js";
 import type * as photo from "../photo.js";
+import type * as photos from "../photos.js";
 import type * as rebuild from "../rebuild.js";
 import type * as recipes from "../recipes.js";
 import type * as reports from "../reports.js";
@@ -38,6 +39,7 @@ declare const fullApi: ApiFromModules<{
   ids: typeof ids;
   limits: typeof limits;
   photo: typeof photo;
+  photos: typeof photos;
   rebuild: typeof rebuild;
   recipes: typeof recipes;
   reports: typeof reports;

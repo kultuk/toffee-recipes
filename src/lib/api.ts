@@ -131,17 +131,10 @@ export async function getPersonalRecipes(): Promise<PersonalRecipe[]> {
   return client ? await client.query(api.recipes.personal, {}) : [];
 }
 
-export async function getProfile(profileId: string): Promise<Profile | null> {
-  const p = await convex().query(api.recipes.profile, { profileId });
-  if (p) return p;
-  return (await (await signedIn())?.query(api.recipes.profile, { profileId })) ?? null;
-}
-
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 export const recipeUrl = (slug: string) => `${base}r/?id=${slug}`;
 export const profileUrl = (profileId: string) => `${base}u/?id=${profileId}`;
 export const myUrl = () => `${base}u/`; // the signed-in user's own page
-export const adminUrl = () => `${base}admin/`;
 export const privacyUrl = () => `${base}privacy/`;
 // Sign in, add the recipe to the favourites, and come back to its page
 export const signInForFavoriteUrl = (recipe: string) =>

@@ -86,7 +86,7 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
     const search = document.querySelector<HTMLInputElement>('#search')!;
     const chipBox = document.querySelector<HTMLElement>('.chips')!;
     const more = document.querySelector<HTMLButtonElement>('#more-tags')!;
-    const chipModel = document.querySelector<HTMLButtonElement>('[data-tag]')!;
+    const chipModel = document.querySelector<HTMLButtonElement>('[data-tag]'); // none when no recipe has tags
     const list = document.querySelector<HTMLUListElement>('#recipes')!;
     const template = document.querySelector<HTMLTemplateElement>('#personal')!;
     const empty = document.querySelector<HTMLElement>('#empty')!;
@@ -102,7 +102,8 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
     function chip(tag: string): HTMLButtonElement {
       let c = chipBox.querySelector<HTMLButtonElement>(`[data-tag="${CSS.escape(tag)}"]`);
       if (!c) {
-        c = chipModel.cloneNode() as HTMLButtonElement; // keeps this page's style attributes
+        c = chipModel ? (chipModel.cloneNode() as HTMLButtonElement) : document.createElement('button'); // keeps this page's style attributes
+        c.type = 'button';
         c.dataset.tag = c.textContent = tag;
         c.addEventListener('click', () => toggle(tag));
         chipBox.insertBefore(c, more);

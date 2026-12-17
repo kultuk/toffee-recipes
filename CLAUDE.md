@@ -59,6 +59,18 @@ The recipe table's frame is on `.frame`, outside the horizontal scroller, so it 
 used on every page; on recipe pages both are one link to the main page. Recipe page order: header, centered title
 and tags, photo, controls (quantity on the left), table. Headings are black (`--ink`).
 `public/favicon.png` (64px) and `public/apple-touch-icon.png` (180px, cream background) are made from it.
+Home-screen app: `public/manifest.webmanifest` (relative `start_url`/`scope`/icons, so it works under the GitHub base
+path; standalone, cream `#fbf6ee`), linked with the iOS meta tags in `Base.astro`. Icons `public/icon-192.png`,
+`icon-512.png` and `icon-maskable-512.png` (logo smaller, for Android's round crop), made from the logo with sharp.
+Offline: `src/offline/integration.mjs` writes `dist/sw.js` after each build (`src/offline/sw.js` with BASE, a
+VERSION hash of the files and the worker, and FILES: every built file but `og/`). It saves them all at install;
+pages are network-first (4 s, then this build's saved copy, `?…` ignored), site files saved-first, public Convex
+queries (`/api/query` without a login) network-first with the last answer kept, Convex photos saved once seen.
+Registered in `Base.astro` in production builds only (not `npm run dev`; test with `npm run build` and the
+`preview` launch config). `#offline` in `Base.astro` shows when the device is offline. Each build has a BUILD id
+(`<meta name="build">` in every page, and in the worker); when a newer worker takes over an open page, `#new-version`
+offers "רענון" (never reloads by itself, so cooking mode isn't cut). Backend changes should keep working for pages
+from the previous build, which can stay open for days in an installed app.
 
 ## Link previews
 `src/lib/og.ts` draws og:image files at build time (`src/pages/og/[id].jpg.ts`, `og/site.jpg`), 1200×630:
@@ -79,7 +91,7 @@ Cards without a photo show a colored placeholder.
 ## User recipes (Convex)
 Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before writing Convex code.
 - `convex/`: schema (`users`, `recipes` with random `slug` and `status` link/waiting/public/hidden), `recipes.ts`
-  (get, mine, profile, save, remove, uploadUrl), `users.ts`, `auth.ts` (Convex Auth, Google only).
+  (get, mine, profile, save, remove), `photos.ts` (`upload`: the only way photos come in, checked for size and real JPEG/PNG/WebP bytes before storing; no upload URLs), `users.ts`, `auth.ts` (Convex Auth, Google only).
 - The site reaches Convex only through `src/lib/api.ts` (public pages; when the public answer is "not found"
   and the reader is signed in, it asks again with the login read from Convex Auth's localStorage session,
   so authors and the owner see hidden recipes and blocked users' pages) and `src/islands/backend.tsx`
@@ -113,7 +125,7 @@ Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before wri
 - Against many accounts: site-wide daily limits in `convex/limits.ts` (`siteNewUser` 20 in `users.createUser`,
   `siteNewRecipe` 100, `siteUpload` 200; admins aren't held), shown on /admin/ when used up (`admin.siteLimits`);
   the sign-in page shows the backend's `ConvexError` text (`errorMessage` in `src/islands/SignIn.tsx`). Photos at most
-  `MAX_PHOTO_BYTES` (`convex/photo.ts`, 1.5 MB; the editor shrinks to fit). `admin.deleteUserRecipes` deletes all of a
+  `MAX_PHOTO_BYTES` (`convex/photo.ts`, 1.5 MB, checked in `photos.upload` before storing; the editor shrinks to fit). `admin.deleteUserRecipes` deletes all of a
   user's recipes, photos and favourites and blocks them (button in /admin/ → משתמשים).
 - The UI calls the owner "מנהלי האתר" (neutral). Backend tests: `npm test` (`convex/recipes.test.ts`, convex-test
   with real sessions via `@convex-dev/auth/test`). Owner's checklist and going-live steps: `TESTING.md`.
