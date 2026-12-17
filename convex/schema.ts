@@ -14,6 +14,7 @@ export default defineSchema({
     recipeQuota: v.optional(v.number()), // how many recipes the user may have (default RECIPE_QUOTA_START)
     spaceRequestedAt: v.optional(v.number()), // asked the owner for RECIPE_QUOTA_STEP more
     favoritesPublic: v.optional(v.boolean()), // show their favourites on their page to anyone with its link
+    hearts: v.optional(v.number()), // how many users have a heart on them (cooks.ts)
   })
     .index('by_profileId', ['profileId'])
     .index('by_spaceRequestedAt', ['spaceRequestedAt'])
@@ -52,6 +53,14 @@ export default defineSchema({
   })
     .index('by_user_recipe', ['userId', 'recipe'])
     .index('by_recipe', ['recipe']),
+
+  // Favourite users: `userId` has a heart on `cook` (cooks.ts)
+  favoriteUsers: defineTable({
+    userId: v.id('users'),
+    cook: v.id('users'),
+  })
+    .index('by_userId_and_cook', ['userId', 'cook'])
+    .index('by_cook', ['cook']),
 
   // How many users have each recipe among their favourites (kept by favorites.set and account/recipe deletion),
   // so cards can show it without counting

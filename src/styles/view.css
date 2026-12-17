@@ -1,0 +1,19 @@
+/* The phone's view switch for recipe lists (src/lib/view.ts) and the 3-per-row view of user pages' cards.
+   The main page styles its own cards in index.astro. */
+.view-switch { display: none; }
+@media (max-width: 47.99rem) {
+  .view-switch { display: flex; gap: .4rem; justify-content: flex-end; width: 100%; max-width: 28rem; margin: .25rem auto .75rem; }
+  .view-switch button { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; padding: 0; background: #fff; color: var(--ink); cursor: pointer; }
+  .view-switch button[aria-pressed='true'] { background: #6b2f14; color: #fff; }
+  .view-switch svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+
+  html.view-grid .recipe-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  html.view-grid .recipe-cards .photo { aspect-ratio: 1; font-size: 3rem; }
+  html.view-grid .recipe-cards .text { padding: .4rem .45rem .5rem; }
+  html.view-grid .recipe-cards h2 { font-size: 1.15rem; line-height: 1.1; overflow-wrap: anywhere; }
+  html.view-grid .recipe-cards .text p:not(.status), html.view-grid .recipe-cards .tags,
+  html.view-grid .recipe-cards .card-actions { display: none; }
+  html.view-grid .recipe-cards .status { font-size: .7rem; padding: .05rem .4rem; margin-top: .3rem; }
+  html.view-grid .fav-count { top: .3rem; left: .3rem; font-size: .75rem; padding: .05rem .4rem .05rem .3rem; }
+  html.view-grid .fav-count svg { width: .8rem; height: .8rem; }
+}

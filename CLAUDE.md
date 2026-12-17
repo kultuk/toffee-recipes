@@ -32,9 +32,16 @@ falling back to a download.
 ## Search and tags
 Each recipe YAML has `tags`. The main page filters by tags (`?tag=a&tag=b`: a recipe needs all of them) and by
 typed words matched against title, tags and ingredients. Tag buttons: the 5 most used (by recipes the reader can see
-there), the chosen ones, and "עוד תגיות" for all of them. A signed-in reader's own recipes and other users' ones they
-favourite (`recipes.personal`, cards from `<template id="personal">`) count in the buttons and show only when tags
-are chosen; other users' recipes appear only if approved for the main page.
+there), the chosen ones, and "עוד תגיות" for all of them. A signed-in reader's own recipes, other users' ones they
+favourite and those of users they have a heart on (`recipes.personal`, cards from `<template id="personal">`) count
+in the buttons and show only in a search (typed words or chosen tags); other users' recipes appear only if approved for the main page.
+
+## Phone view
+Below 48rem, recipe lists (main page, user pages, favourites) have a switch (`src/components/ViewSwitch.astro`,
+`src/islands/ViewSwitch.tsx`, logic and icons in `src/lib/view.ts`): one card per row, or 3 per row with photo
+(square) and name only (no counts, tags, date or card buttons; status stays). Kept in localStorage `toffee.view` and
+set as `html.view-grid` by an inline script in `Base.astro` before drawing. Styles: `index.astro` (main page) and
+`src/styles/view.css` (user pages' `.recipe-cards`). Wide screens ignore it.
 
 ## Cooking mode
 Script in `src/pages/recipes/[id].astro`: highlights one step and its ingredients, shows it in a
@@ -153,6 +160,12 @@ Plan and stages: `PLAN.md`. Read `convex/_generated/ai/guidelines.md` before wri
   favourites too, on the photo's top left; none at 0. Table `favoriteCounts` (kept by `favorites.set`, `deleteRecipe`,
   `deleteAccount`; `npx convex run favorites:recount` rebuilds it), read with `favorites.counts`; markup in
   `src/lib/favCount.ts` (main page script) and `FavCount` in `UserPage.tsx`.
+- Favourite users ("בשלנים שאהבתי", `convex/cooks.ts`, table `favoriteUsers`, count `users.hearts`): a heart on
+  another user's page (`CookHeart` in `UserPage.tsx`; the count is public, who gave it is not), the list on one's own
+  page (`MyCooks`), and on theirs for others if `favoritesPublic` (`cooks.of`). Their recipes that aren't hidden join
+  `recipes.personal` (`cook: true`, with `ingredients` for the search), so the main page's search, by words or tags,
+  covers the main page, the reader's own and favourite recipes and their favourite users' recipes at once; without a
+  search only the main page's show. `deleteUserContent` drops hearts both ways; `npx convex run cooks:recount`.
 - Push notifications (`convex/push.ts`, sent by `convex/pushSend.ts` with `web-push` in Node; table `pushSubscriptions`,
   one row per device, for the user signed in when it agreed). The owner's devices (`users.admin`, index `by_admin`) hear
   of new recipes and changes waiting for approval, reports and space requests; authors hear approvals, rejections (with

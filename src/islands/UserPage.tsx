@@ -1,10 +1,11 @@
 // A user's page (/u/): their recipes for everyone; for the user themself also their state, editing,
 // settings, favourites and account (this used to be a separate המתכונים שלי page)
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Backend, errorText, useDeleteAccount, useFavoriteCounts, useFavorites, useFavoritesOf, useMyRecipes, useProfile, useRequestSpace, useSaveSettings, useSession, useSetFavorite, useSuggest, type Me } from './backend';
+import { Backend, errorText, useDeleteAccount, useFavoriteCounts, useFavorites, useFavoritesOf, useMyRecipes, useProfile, useRequestSpace, useSaveSettings, useSession, useSetFavorite, useSuggest, useCookHeart, useMyCooks, useCooksOf, type Me } from './backend';
 import { SignInGate } from './SignIn';
 import { PushAsk, PushSwitch } from './Push';
-import { STATUS_TEXT, absolute, dateText, editUrl, privacyUrl, profileUrl, recipeUrl, shareLink, type RecipeCard } from '../lib/api';
+import { ViewSwitch } from './ViewSwitch';
+import { STATUS_TEXT, absolute, dateText, editUrl, privacyUrl, profileUrl, recipeUrl, shareLink, signInUrl, type RecipeCard } from '../lib/api';
 import { PLACEHOLDER_COLORS } from '../lib/cards';
 import { HEART_PATH, favCountLabel } from '../lib/favCount';
 
@@ -101,6 +102,60 @@ function FavCount({ n }: { n: number | undefined }) {
 }
 
 type Counts = Record<string, number> | undefined;
+
+const heartsLabel = (n: number) => (n === 1 ? 'אדם אחד אהב/ה את העמוד' : `${n} אנשים אהבו את העמוד`);
+
+// The heart on someone else's page: adds them to "בשלנים שאהבתי", with how many have a heart on them.
+// Signed out, it goes to sign-in and back here.
+function CookHeart({ profileId, hearts, signedIn }: { profileId: string; hearts: number; signedIn: boolean }) {
+  const { on, set } = useCookHeart(profileId, signedIn);
+  const [busy, setBusy] = useState(false);
+  async function click() {
+    if (!signedIn) { location.href = signInUrl(); return; }
+    setBusy(true);
+    try { await set(!on); } catch (err) { alert(errorText(err)); }
+    setBusy(false);
+  }
+  const label = on ? 'הסרה מהבשלנים שאהבתי' : 'הוספה לבשלנים שאהבתי';
+  return (
+    <div className="cook-heart">
+      <button type="button" className="ink icon heart" aria-pressed={!!on} disabled={busy || (signedIn && on === undefined)} onClick={click} aria-label={label} title={label}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={HEART_PATH} /></svg>
+      </button>
+      {hearts > 0 && <span className="note">{heartsLabel(hearts)}</span>}
+    </div>
+  );
+}
+
+type CookRows = NonNullable<ReturnType<typeof useMyCooks>>;
+
+// "בשלנים שאהבתי": names that link to their pages; nothing when there are none
+function CookList({ cooks }: { cooks: CookRows | undefined }) {
+  if (!cooks?.length) return null;
+  return (
+    <section className="favorites">
+      <h2 className="page-title">בשלנים שאהבתי</h2>
+      <ul className="cook-list">
+        {cooks.map((c) => (
+          <li key={c.profileId}>
+            <a className="ink" href={profileUrl(c.profileId)}>
+              <strong>{c.name}</strong>
+              <span className="note">{c.recipeCount === 1 ? 'מתכון אחד' : `${c.recipeCount} מתכונים`}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function MyCooks() {
+  return <CookList cooks={useMyCooks()} />;
+}
+
+function TheirCooks({ profileId }: { profileId: string }) {
+  return <CookList cooks={useCooksOf(profileId)} />;
+}
 
 // Ask for the main page, or take the request back
 function SuggestButton({ r }: { r: RecipeCard }) {
@@ -297,6 +352,7 @@ function OwnerView({ own, me }: { own: OwnRecipe[]; me: Me }) {
       </div>
       {recipes?.some((r) => r.status === 'waiting') && <PushAsk />}
       <Space count={me.recipeCount} quota={me.recipeQuota} requested={me.spaceRequested} />
+      <ViewSwitch />
       {recipes === undefined ? (
         <p className="message">טוען…</p>
       ) : recipes.length === 0 ? (
@@ -307,18 +363,21 @@ function OwnerView({ own, me }: { own: OwnRecipe[]; me: Me }) {
         </ul>
       )}
       <Favorites own={own} shown={me.favoritesPublic} />
+      <MyCooks />
       {recipes !== undefined && <DeleteAccount count={recipes.length} />}
     </>
   );
 }
 
 // What everyone else sees: the user's recipes that aren't hidden
-function PublicView({ profile, profileId, own }: { profile: NonNullable<ReturnType<typeof useProfile>>; profileId: string; own: OwnRecipe[] }) {
+function PublicView({ profile, profileId, own, signedIn }: { profile: NonNullable<ReturnType<typeof useProfile>>; profileId: string; own: OwnRecipe[]; signedIn: boolean }) {
   const counts: Counts = useFavoriteCounts(profile.recipes.map((r) => r.slug));
   const n = profile.recipes.length;
   return (
     <>
+      <CookHeart profileId={profileId} hearts={profile.hearts ?? 0} signedIn={signedIn} />
       <p className="page-sub">{n === 0 ? 'עוד אין כאן מתכונים' : n === 1 ? 'מתכון אחד' : `${n} מתכונים`}</p>
+      {n > 0 && <ViewSwitch />}
       <ul className="recipe-cards">
         {profile.recipes.map((r, i) => (
           <li key={r.slug} className="ink">
@@ -339,6 +398,7 @@ function PublicView({ profile, profileId, own }: { profile: NonNullable<ReturnTy
         ))}
       </ul>
       <TheirFavorites own={own} profileId={profileId} />
+      <TheirCooks profileId={profileId} />
     </>
   );
 }
@@ -372,7 +432,7 @@ function Page({ own }: { own: OwnRecipe[] }) {
   if (!id) return <SignInGate>{null}</SignInGate>;
   if (profile === undefined) return <p className="message">טוען…</p>;
   if (profile === null) return <p className="message">העמוד לא נמצא. אולי הקישור שגוי.</p>;
-  return <PublicView profile={profile} profileId={id} own={own} />;
+  return <PublicView profile={profile} profileId={id} own={own} signedIn={!!me} />;
 }
 
 export default function UserPage({ own }: { own: OwnRecipe[] }) {

@@ -1,0 +1,18 @@
+---
+// The phone's view switch for recipe lists (src/lib/view.ts). Hidden on wide screens.
+import { GRID_ICON, ONE_ICON } from '../lib/view';
+import '../styles/view.css';
+---
+<div class="view-switch" role="group" aria-label="תצוגת המתכונים">
+  <button type="button" class="ink" data-view="one" aria-label="כרטיס אחד בשורה" title="כרטיס אחד בשורה"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={ONE_ICON} /></button>
+  <button type="button" class="ink" data-view="grid" aria-label="3 מתכונים בשורה" title="3 מתכונים בשורה"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={GRID_ICON} /></button>
+</div>
+<script>
+  import { currentView, setView, type View } from '../lib/view';
+  for (const box of document.querySelectorAll<HTMLElement>('.view-switch')) {
+    const buttons = [...box.querySelectorAll<HTMLButtonElement>('[data-view]')];
+    const draw = () => buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === currentView())));
+    buttons.forEach((b) => b.addEventListener('click', () => { setView(b.dataset.view as View); draw(); }));
+    draw();
+  }
+</script>

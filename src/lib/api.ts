@@ -148,6 +148,8 @@ export const privacyUrl = () => `${base}privacy/`;
 // Sign in, add the recipe to the favourites, and come back to its page
 export const signInForFavoriteUrl = (recipe: string) =>
   `${base}signin/?${new URLSearchParams({ fav: recipe, back: location.pathname + location.search, t: String(Date.now()) })}`;
+// Sign in and come back to this page
+export const signInUrl = () => `${base}signin/?${new URLSearchParams({ back: location.pathname + location.search, t: String(Date.now()) })}`;
 export const editUrl = (slug?: string) => `${base}edit/${slug ? `?id=${slug}` : ''}`;
 
 export const STATUS_TEXT: Record<Status, string> = {

@@ -248,3 +248,18 @@ export function usePush() {
     base !== 'off' ? base : publicKey === null ? 'unsupported' : publicKey === undefined || (endpoint && saved === undefined) ? 'loading' : endpoint && saved ? 'on' : 'off';
   return { state, enable, disable };
 }
+
+// Favourite users (convex/cooks.ts)
+export function useCookHeart(profileId: string, signedIn: boolean) {
+  const on = useQuery(api.cooks.has, signedIn ? { profileId } : 'skip');
+  const set = useMutation(api.cooks.set);
+  return { on, set: (value: boolean) => set({ profileId, on: value }) };
+}
+
+export function useMyCooks() {
+  return useQuery(api.cooks.mine);
+}
+
+export function useCooksOf(profileId: string) {
+  return useQuery(api.cooks.of, { profileId });
+}

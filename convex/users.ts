@@ -9,6 +9,7 @@ import { deleteRecipe, rebuildSoon } from './recipes';
 import { dropFavorite } from './favorites';
 import { limit } from './limits';
 import { dropDevices, notify } from './push';
+import { dropCooks } from './cooks';
 
 const method = v.object({ name: v.literal('google'), profile: vGoogleProfile });
 
@@ -148,6 +149,7 @@ export async function deleteUserContent(ctx: MutationCtx, user: Doc<'users'>) {
     await dropFavorite(ctx, fav);
   }
   await dropDevices(ctx, user._id);
+  await dropCooks(ctx, user._id);
   return wasPublic;
 }
 

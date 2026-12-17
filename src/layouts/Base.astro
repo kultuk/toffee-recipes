@@ -34,6 +34,8 @@ const imageUrl = new URL(base + ogImage, site).href;
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="מתכוני טופי" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- The phone's recipe-list view (src/lib/view.ts), before anything is drawn -->
+    <script is:inline>try { if (localStorage.getItem('toffee.view') === 'grid') document.documentElement.classList.add('view-grid'); } catch {}</script>
   </head>
   <body>
     <!-- Wobble for the hand-drawn ink borders (see .ink) -->

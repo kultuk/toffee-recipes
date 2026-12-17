@@ -800,3 +800,54 @@ describe('push notifications', () => {
     expect(devices.map((d) => d.endpoint)).toEqual([device(1).endpoint]);
   });
 });
+
+describe('favourite users', () => {
+  test('a heart on a user: counted, listed, and their recipes join the personal search', async () => {
+    const t = setup();
+    const dana = await signedIn(t, 'dana');
+    const eve = await signedIn(t, 'eve');
+    const cake = await eve.mutation(api.recipes.save, recipe('עוגה של איב'));
+    const secret = await eve.mutation(api.recipes.save, recipe('סוד'));
+    const owner = await signedIn(t, 'owner', true);
+    await owner.mutation(api.admin.hide, { slug: secret, hidden: true });
+
+    await expect(t.mutation(api.cooks.set, { profileId: 'eve-page', on: true })).rejects.toThrow('צריך להתחבר');
+    await expect(dana.mutation(api.cooks.set, { profileId: 'dana-page', on: true })).rejects.toThrow('אי אפשר לסמן את עצמך');
+    await dana.mutation(api.cooks.set, { profileId: 'eve-page', on: true });
+    await dana.mutation(api.cooks.set, { profileId: 'eve-page', on: true }); // twice is once
+    expect(await dana.query(api.cooks.has, { profileId: 'eve-page' })).toBe(true);
+    expect((await t.query(api.recipes.profile, { profileId: 'eve-page' }))?.hearts).toBe(1);
+    expect(await dana.query(api.cooks.mine, {})).toEqual([{ profileId: 'eve-page', name: 'eve', recipeCount: 2 }]);
+
+    const personal = await dana.query(api.recipes.personal, {});
+    expect(personal.map((r) => [r.slug, r.cook, r.mine])).toEqual([[cake, true, false]]); // not the hidden one
+    expect(personal[0].ingredients).toHaveLength(2);
+
+    // Others see the list only if dana shows her favourites
+    expect(await t.query(api.cooks.of, { profileId: 'dana-page' })).toEqual([]);
+    await dana.mutation(api.users.saveSettings, { name: 'dana', favoritesPublic: true });
+    expect(await t.query(api.cooks.of, { profileId: 'dana-page' })).toHaveLength(1);
+
+    await dana.mutation(api.cooks.set, { profileId: 'eve-page', on: false });
+    expect((await t.query(api.recipes.profile, { profileId: 'eve-page' }))?.hearts).toBe(0);
+    expect(await dana.query(api.recipes.personal, {})).toEqual([]);
+  });
+
+  test('deleting an account drops its hearts both ways; a blocked user drops out of lists', async () => {
+    const t = setup();
+    const dana = await signedIn(t, 'dana');
+    const eve = await signedIn(t, 'eve');
+    await signedIn(t, 'fay');
+    await dana.mutation(api.cooks.set, { profileId: 'eve-page', on: true });
+    await dana.mutation(api.cooks.set, { profileId: 'fay-page', on: true });
+    await eve.mutation(api.cooks.set, { profileId: 'dana-page', on: true });
+    await t.run(async (ctx) => {
+      const fay = await ctx.db.query('users').withIndex('by_profileId', (q) => q.eq('profileId', 'fay-page')).unique();
+      await ctx.db.patch('users', fay!._id, { blocked: true });
+    });
+    expect((await dana.query(api.cooks.mine, {})).map((c) => c.name)).toEqual(['eve']);
+    await dana.mutation(api.users.deleteAccount, {});
+    expect((await t.query(api.recipes.profile, { profileId: 'eve-page' }))?.hearts).toBe(0);
+    expect(await t.run((ctx) => ctx.db.query('favoriteUsers').collect())).toEqual([]);
+  });
+});

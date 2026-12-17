@@ -14,6 +14,7 @@ async function siteLimit(ctx: MutationCtx, name: 'siteNewRecipe' | 'siteUpload')
 import { isTag } from './tags';
 import { MAX_PHOTO_BYTES } from './photo';
 import { notify } from './push';
+import { MAX_COOKS } from './cooks';
 
 const MAX = { title: 80, tags: 8, steps: 60, add: 30, text: 300, image: MAX_PHOTO_BYTES };
 // Photo formats only: an SVG or HTML file could carry a script, served from the backend's address
@@ -144,6 +145,8 @@ export const personal = query({
     ingredientCount: v.number(),
     author: v.string(),
     mine: v.boolean(),
+    cook: v.boolean(), // by a user the reader has a heart on (and not among their favourites)
+    ingredients: v.array(amount), // for the main page's search
   })),
   handler: async (ctx) => {
     const user = await currentUser(ctx);
@@ -155,13 +158,25 @@ export const personal = query({
       const r = await bySlug(ctx, f.recipe); // null for the site owner's recipes, which the page has
       if (r && r.authorId !== user._id && (await visible(ctx, r, user))) favourited.push(r);
     }
-    const rows = [...own, ...favourited].sort((a, b) => b.updatedAt - a.updatedAt);
+    const seen = new Set([...own, ...favourited].map((r) => r._id));
+    const byCooks: Doc<'recipes'>[] = [];
+    const cooks = await ctx.db.query('favoriteUsers').withIndex('by_userId_and_cook', (q) => q.eq('userId', user._id)).take(MAX_COOKS);
+    for (const { cook } of cooks) {
+      if ((await ctx.db.get('users', cook))?.blocked) continue;
+      const theirs = await ctx.db.query('recipes').withIndex('by_authorId', (q) => q.eq('authorId', cook)).take(100);
+      byCooks.push(...theirs.filter((r) => r.status !== 'hidden' && !seen.has(r._id)));
+      if (byCooks.length >= 1000) break;
+    }
+    const fromCook = new Set(byCooks.map((r) => r._id));
+    const rows = [...own, ...favourited, ...byCooks].sort((a, b) => b.updatedAt - a.updatedAt);
     return await Promise.all(rows.map(async (r) => {
       const c = await card(ctx, r);
       const author = r.authorId === user._id ? user : await ctx.db.get('users', r.authorId);
       return {
         slug: r.slug, title: c.title, tags: c.tags, imageUrl: c.imageUrl, stepCount: c.stepCount,
         ingredientCount: c.ingredientCount, author: author?.name ?? '', mine: r.authorId === user._id,
+        cook: fromCook.has(r._id),
+        ingredients: r.steps.flatMap((s) => s.add),
       };
     }));
   },
@@ -170,13 +185,13 @@ export const personal = query({
 // A profile page: the user's name and recipes that are not hidden
 export const profile = query({
   args: { profileId: v.string() },
-  returns: v.union(v.null(), v.object({ name: v.string(), recipes: v.array(cardView) })),
+  returns: v.union(v.null(), v.object({ name: v.string(), hearts: v.number(), recipes: v.array(cardView) })),
   handler: async (ctx, { profileId }) => {
     const user = await ctx.db.query('users').withIndex('by_profileId', (q) => q.eq('profileId', profileId)).unique();
     if (!user || (user.blocked && !(await currentUser(ctx))?.admin)) return null;
     const rows = await ctx.db.query('recipes').withIndex('by_authorId', (q) => q.eq('authorId', user._id)).take(500);
     const shown = rows.filter((r) => r.status !== 'hidden').sort((a, b) => b.updatedAt - a.updatedAt);
-    return { name: user.name, recipes: await Promise.all(shown.map((r) => card(ctx, r))) };
+    return { name: user.name, hearts: user.hearts ?? 0, recipes: await Promise.all(shown.map((r) => card(ctx, r))) };
   },
 });
 

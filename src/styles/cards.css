@@ -28,3 +28,12 @@
 }
 .fav-count svg { width: 1rem; height: 1rem; fill: #c0392b; }
 .recipe-cards .card-link { position: relative; }
+
+/* Favourite users: the heart on a user's page, and "בשלנים שאהבתי" (UserPage.tsx) */
+.cook-heart { display: flex; gap: .6rem; align-items: center; justify-content: center; margin: -.75rem 0 1.5rem; }
+.cook-heart button { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; background: #fff; cursor: pointer; }
+.cook-heart svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.cook-heart button[aria-pressed='true'] svg { fill: #c0392b; stroke: #c0392b; }
+.cook-list { list-style: none; padding: 0; margin: 1rem auto 2rem; max-width: 40rem; display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; }
+.cook-list a { display: grid; gap: .1rem; padding: .6rem 1.1rem; background: #fff; color: inherit; text-decoration: none; text-align: center; }
+.cook-list strong { font-size: 1.1rem; }

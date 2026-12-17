@@ -8,6 +8,7 @@ import SiteHeader from '../../components/SiteHeader.astro';
 import UserPage, { type OwnRecipe } from '../../islands/UserPage';
 import '../../styles/forms.css';
 import '../../styles/cards.css';
+import '../../styles/view.css';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 // The site's own recipes, for favourites (they live in YAML, not in the backend)
 const own: OwnRecipe[] = await Promise.all((await getCollection('recipes')).map(async (r) => ({

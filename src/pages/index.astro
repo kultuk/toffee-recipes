@@ -6,6 +6,7 @@ import Base from '../layouts/Base.astro';
 import { scale, type Amount } from '../lib/scale';
 import { getPublished } from '../lib/api';
 import '../styles/cards.css';
+import ViewSwitch from '../components/ViewSwitch.astro';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 // The owner's recipes and user recipes the owner approved, newest first;
 // recipes added the same day keep their `order` (user recipes come after the owner's)
@@ -39,6 +40,7 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
       {tags.map((t, i) => <button type="button" class="ink" data-tag={t} aria-pressed="false" hidden={i >= SHOWN_TAGS}>{t}</button>)}
       <button type="button" id="more-tags" aria-expanded="false" hidden={tags.length <= SHOWN_TAGS}>עוד תגיות</button>
     </div>
+    <ViewSwitch />
   </div>
   <p id="empty" role="status" hidden>לא נמצאו מתכונים</p>
   <ul id="recipes">
@@ -81,6 +83,7 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
   <script>
     import { getFavoriteCounts, getPersonalRecipes, recipeUrl, type PersonalRecipe } from '../lib/api';
     import { favCountElement } from '../lib/favCount';
+    import { scale } from '../lib/scale';
     import { isTag } from '../../convex/tags';
     const SHOWN_TAGS = 5;
     const search = document.querySelector<HTMLInputElement>('#search')!;
@@ -131,13 +134,14 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
     }
 
     // A card shows when it has every chosen tag and contains every typed word. The reader's own and
-    // favourited recipes show only when tags are chosen.
+    // favourite recipes, and those of users they have a heart on, show only in a search (words or tags).
     function filter() {
       const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
       cards.forEach((card) => {
         const text = card.dataset.search!.toLowerCase();
         const tags = tagsOf(card);
-        const byTag = chosen.size ? [...chosen].every((t) => tags.includes(t)) : !isPersonal(card);
+        const searching = chosen.size > 0 || words.length > 0;
+        const byTag = [...chosen].every((t) => tags.includes(t)) && (searching || !isPersonal(card));
         card.hidden = !(byTag && words.every((w) => text.includes(w)));
       });
       empty.hidden = cards.some((c) => !c.hidden);
@@ -169,21 +173,21 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
       }).catch(() => {});
     }
 
-    // A signed-in reader's own recipes, and other users' ones they favourite, after the main page's
-    // (which aren't repeated): counted in the tag buttons, shown when tags are chosen
+    // A signed-in reader's own recipes, other users' ones they favourite, and those of users they have a heart on,
+    // after the main page's (which aren't repeated): counted in the tag buttons, shown in a search
     const colors = ['#e9b44c', '#c8794a', '#a8493a'];
     function personalCard(r: PersonalRecipe, i: number): HTMLElement {
       const li = (template.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
       li.dataset.recipe = r.slug;
       li.dataset.tags = JSON.stringify(r.tags);
-      li.dataset.search = [r.title, ...r.tags, r.author].join(' ');
+      li.dataset.search = [r.title, ...r.tags, r.author, ...(r.ingredients ?? []).map((a) => scale(a, 1))].join(' ').replace(/[\u2066\u2069]/g, '');
       li.querySelector('a')!.href = recipeUrl(r.slug);
       const [img, box] = li.querySelectorAll<HTMLElement>('.photo');
       if (r.imageUrl) { (img as HTMLImageElement).src = r.imageUrl; box.remove(); }
       else { img.remove(); box.textContent = r.title[0] ?? ''; box.style.background = colors[i % colors.length]; }
       li.querySelector('h2')!.textContent = r.title;
       li.querySelector('.counts')!.textContent = `${r.ingredientCount} מצרכים · ${r.stepCount} שלבים`;
-      li.querySelector('.whose')!.textContent = r.mine ? 'המתכון שלך' : `מהמועדפים שלך · מתכון של ${r.author}`;
+      li.querySelector('.whose')!.textContent = r.mine ? 'המתכון שלך' : r.cook ? `מתכון של ${r.author}` : `מהמועדפים שלך · מתכון של ${r.author}`;
       const tags = li.querySelector('.tags')!;
       for (const t of r.tags) {
         const span = document.createElement('span');
@@ -231,4 +235,12 @@ const colors = ['#e9b44c', '#c8794a', '#a8493a'];
   h2 { margin: 0; font-size: 2rem; }
   .text p { margin: .25rem 0 0; font-size: .9rem; color: #7a6a5c; }
   .text .added { margin-top: .5rem; font-size: .8rem; }
+  /* A phone's 3-per-row view (src/lib/view.ts): photo and name only */
+  @media (max-width: 47.99rem) {
+    :global(html.view-grid) ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+    :global(html.view-grid) .photo { aspect-ratio: 1; font-size: 3rem; }
+    :global(html.view-grid) .text { padding: .4rem .45rem .5rem; }
+    :global(html.view-grid) h2 { font-size: 1.15rem; line-height: 1.1; overflow-wrap: anywhere; }
+    :global(html.view-grid) .text p, :global(html.view-grid) .text .tags { display: none; }
+  }
 </style>
