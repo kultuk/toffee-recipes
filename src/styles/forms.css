@@ -29,9 +29,9 @@ button:disabled { opacity: .45; cursor: default; }
 .actions { margin-top: .5rem; }
 .editor h2 { margin: .5rem 0 0; }
 .owner-bar { display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; margin: 0 0 1.5rem; }
-.owner-bar .icon { font: inherit; display: inline-grid; place-items: center; min-width: 2.75rem; height: 2.75rem; padding: 0 .5rem; box-sizing: border-box; cursor: pointer; }
-.owner-bar .icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.owner-bar .icon span { font-size: .9rem; white-space: nowrap; }
+.owner-bar .icon, .recipe-cards .card-actions .icon { font: inherit; display: inline-grid; place-items: center; min-width: 2.75rem; height: 2.75rem; padding: 0 .5rem; box-sizing: border-box; cursor: pointer; }
+.owner-bar .icon svg, .recipe-cards .card-actions .icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.owner-bar .icon span, .recipe-cards .card-actions .icon span { font-size: .9rem; white-space: nowrap; }
 .button-link { display: inline-block; padding: .45rem 1.1rem; background: #fff; color: var(--ink); text-decoration: none; }
 .button-link.primary { background: #6b2f14; color: #fff; }
 .admin-section { margin-bottom: 2rem; }

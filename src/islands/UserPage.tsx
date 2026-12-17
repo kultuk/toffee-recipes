@@ -16,6 +16,10 @@ const PENCIL_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l4 4L8 20H4v-4L17 3z" /><path d="M14 6l4 4" /></svg>
 );
 const PLUS_ICON = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
+const GLOBE_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18M4.5 7.5h15M4.5 16.5h15" /></svg>
+);
+const UNDO_ICON = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>;
 
 // A button that shares or copies a link and says so for a moment. With `icon`, it shows only the
 // icon (the label is its name for screen readers and its tooltip) until it has something to say.
@@ -163,14 +167,19 @@ function SuggestButton({ r }: { r: RecipeCard }) {
   const [busy, setBusy] = useState(false);
   if (r.status !== 'link' && r.status !== 'waiting') return null;
   const on = r.status === 'link';
+  const admin = !!localStorage.getItem('toffee.admin');
   async function click() {
+    if (on && !confirm(admin
+      ? 'האם ברצונך להעלות מתכון זה לדף הראשי? הוא יהיה זמין לכל המשתמשים'
+      : 'האם ברצונך להציע מתכון זה לדף הראשי? אחרי אישור מנהלי האתר הוא יהיה זמין לכל המשתמשים')) return;
     setBusy(true);
     try { await suggest(r.slug, on); } catch (err) { alert(errorText(err)); }
     setBusy(false);
   }
+  const label = !on ? 'ביטול ההצעה' : admin ? 'העלאה לעמוד הראשי' : 'הצעה לעמוד הראשי';
   return (
-    <button type="button" className="ink" disabled={busy} onClick={click}>
-      {!on ? 'ביטול ההצעה' : localStorage.getItem('toffee.admin') ? 'העלאה לעמוד הראשי' : 'הצעה לעמוד הראשי'}
+    <button type="button" className="ink icon" disabled={busy} onClick={click} aria-label={label} title={label}>
+      {on ? GLOBE_ICON : UNDO_ICON}
     </button>
   );
 }
@@ -199,8 +208,8 @@ function Card({ r, i, count }: { r: RecipeCard; i: number; count: number | undef
         </div>
       </a>
       <div className="card-actions">
-        <a className="ink" href={editUrl(r.slug)}>עריכה</a>
-        <ShareButton url={recipeUrl(r.slug)} title={r.title} label="שיתוף קישור" />
+        <a className="ink icon" href={editUrl(r.slug)} aria-label="עריכה" title="עריכה">{PENCIL_ICON}</a>
+        <ShareButton url={recipeUrl(r.slug)} title={r.title} label="שיתוף קישור" icon />
         <SuggestButton r={r} />
       </div>
     </li>
