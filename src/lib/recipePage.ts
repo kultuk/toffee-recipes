@@ -1,36 +1,46 @@
-// The recipe page's behaviour: amounts (doubling, vegan), cooking mode, full-screen cards,
-// table scroll buttons and share. Used by the built recipe pages and by user recipes,
-// which call it after drawing the table.
+// The recipe page's behaviour: amounts (doubling), variants, cooking mode, full-screen cards,
+// table scroll buttons and share. Used by the built recipe pages (their data in #recipe-data) and by
+// user recipes, which pass it after drawing the table.
 import { scale } from './scale';
-import { shareRecipe } from './share';
+// shareRecipe in ./share draws the table as a picture; kept for later, not used now
+import { shareLink } from './api';
 import { timerElement } from './timer';
-import { enableDrag } from './table';
+import { enableDrag, tableInner } from './table';
+import { applyVariant, type Step, type Variant } from './variants';
 
-export function initRecipePage() {
-  document.querySelector('#share')!.addEventListener('click', shareRecipe);
+export interface PageData { title: string; steps: Step[]; variants: Variant[] }
+
+export function initRecipePage(data?: PageData) {
+  data ??= (JSON.parse(document.querySelector('#recipe-data')?.textContent ?? 'null') as PageData | null) ?? { title: '', steps: [], variants: [] };
+  // Share: the page's link (with the chosen variant, ?v=), or copy it where there is no share sheet
+  const shareButton = document.querySelector<HTMLButtonElement>('#share')!;
+  shareButton.addEventListener('click', async () => {
+    const title = document.querySelector('h1')?.textContent ?? document.title;
+    const done = await shareLink(location.href, title);
+    if (done === 'shared') return;
+    const note = document.createElement('span');
+    note.className = 'share-note';
+    note.setAttribute('role', 'status');
+    note.textContent = done === 'copied' ? 'הקישור הועתק' : 'לא הצלחנו להעתיק';
+    shareButton.after(note);
+    setTimeout(() => note.remove(), 2000);
+  });
   const select = document.querySelector<HTMLSelectElement>('#factor')!;
-  const veganButton = document.querySelector<HTMLButtonElement>('#vegan');
   function update() {
     const factor = Number(select.value);
-    const vegan = veganButton?.getAttribute('aria-pressed') === 'true';
     document.querySelectorAll<HTMLElement>('[data-amount]').forEach((el) => {
-      const amount = JSON.parse(el.dataset.amount!);
-      el.textContent = scale((vegan && amount.vegan) || amount, factor);
+      el.textContent = scale(JSON.parse(el.dataset.amount!), factor);
     });
     if (current >= 0) show(current);
   }
   select.addEventListener('change', update);
-  veganButton?.addEventListener('click', () => {
-    veganButton.setAttribute('aria-pressed', String(veganButton.getAttribute('aria-pressed') !== 'true'));
-    update();
-  });
 
   // Cooking mode: highlight one step and its ingredients, keep the screen on
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
   const all = (s: string) => document.querySelectorAll<HTMLElement>(s);
   const cook = $<HTMLButtonElement>('#cook');
   const bar = $('#bar');
-  const steps = all('[data-step]');
+  let steps = all('[data-step]'); // drawn again with another variant
   let current = -1;
   let lock: WakeLockSentinel | undefined;
 
@@ -71,7 +81,10 @@ export function initRecipePage() {
   });
   $('#prev').addEventListener('click', () => show(current - 1));
   $('#next').addEventListener('click', () => show(current + 1));
-  steps.forEach((el) => el.addEventListener('click', () => { if (current >= 0) show(Number(el.dataset.step)); }));
+  $('.scroll').addEventListener('click', (e) => {
+    const el = (e.target as Element).closest<HTMLElement>('[data-step]');
+    if (el && current >= 0) show(Number(el.dataset.step));
+  });
 
   // Full screen: one card per step (new ingredients, the instruction, "step x of n").
   // Swipe, tap the card's sides or use the arrow keys; the next step is on the left.
@@ -84,7 +97,7 @@ export function initRecipePage() {
     i = Math.max(0, Math.min(steps.length - 1, i));
     track.scrollTo({ left: -i * track.clientWidth, behavior: smooth ? 'smooth' : 'instant' });
   };
-  function openCards() {
+  function fillCards() {
     track.replaceChildren(...[...steps].map((step, i) => {
       const card = document.createElement('section');
       card.className = 'card';
@@ -105,6 +118,9 @@ export function initRecipePage() {
       card.querySelector('.count')!.textContent = `שלב ${i + 1} מתוך ${steps.length}`;
       return card;
     }));
+  }
+  function openCards() {
+    fillCards();
     cards.hidden = false;
     document.documentElement.classList.add('cards-open');
     opening = true;
@@ -163,4 +179,30 @@ export function initRecipePage() {
   addEventListener('resize', checkWidth);
   checkWidth();
   enableDrag(scroller);
+
+  // Variants: the picker draws the table again; the address keeps the choice (?v=), to share it
+  const pick = document.querySelector<HTMLSelectElement>('#variant');
+  const h1 = $('h1');
+  const pageTitle = document.title.replace(data.title, '');
+  function draw() {
+    const variant = data!.variants.find((v) => v.name === pick!.value);
+    scroller.innerHTML = tableInner(applyVariant(data!.steps, variant));
+    steps = all('[data-step]');
+    const title = variant?.title || data!.title;
+    h1.textContent = title;
+    document.title = title + pageTitle;
+    update();
+    if (!cards.hidden) { fillCards(); goTo(current, false); }
+    checkWidth();
+  }
+  if (pick && data.variants.length) {
+    const wanted = new URLSearchParams(location.search).get('v');
+    if (wanted && data.variants.some((v) => v.name === wanted)) { pick.value = wanted; draw(); }
+    pick.addEventListener('change', () => {
+      const url = new URL(location.href);
+      if (pick.value) url.searchParams.set('v', pick.value); else url.searchParams.delete('v');
+      history.replaceState(null, '', url);
+      draw();
+    });
+  }
 }

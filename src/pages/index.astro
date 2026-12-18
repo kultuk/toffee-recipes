@@ -5,6 +5,7 @@ import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import { scale, type Amount } from '../lib/scale';
 import { getPublished } from '../lib/api';
+import { ownVariants, variantIngredients, variantsOf, type Variant } from '../lib/variants';
 import '../styles/cards.css';
 import ViewSwitch from '../components/ViewSwitch.astro';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
@@ -12,12 +13,13 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 // recipes added the same day keep their `order` (user recipes come after the owner's)
 interface Card {
   id: string; title: string; tags: string[]; steps: { add: Amount[] }[];
-  image?: ImageMetadata; imageUrl?: string | null; added: Date; order: number; author?: string;
+  image?: ImageMetadata; imageUrl?: string | null; added: Date; order: number; author?: string; variants: Variant[];
 }
-const own: Card[] = (await getCollection('recipes')).map((r) => ({ id: r.id, ...r.data }));
+const own: Card[] = (await getCollection('recipes')).map((r) => ({ id: r.id, ...r.data, variants: ownVariants(r.data.variants, r.data.steps) }));
 const users: Card[] = (await getPublished()).map((r) => ({
   id: r.slug, title: r.title, tags: r.tags, steps: r.steps, imageUrl: r.imageUrl,
   added: new Date(new Date(r.at).toISOString().slice(0, 10)), order: 1000, author: r.byOwner ? undefined : r.author.name,
+  variants: variantsOf(r.steps, r.variants),
 }));
 const recipes = [...own, ...users].sort((a, b) => b.added.getTime() - a.added.getTime() || a.order - b.order);
 const date = (d: Date) => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -27,7 +29,9 @@ for (const t of recipes.flatMap((r) => r.tags)) tagCount.set(t, (tagCount.get(t)
 const tags = [...tagCount.keys()].sort((a, b) => tagCount.get(b)! - tagCount.get(a)! || a.localeCompare(b, 'he'));
 const SHOWN_TAGS = 5;
 const searchText = (r: Card) =>
-  [r.title, ...r.tags, r.author ?? '', ...r.steps.flatMap((s) => s.add.map((a) => scale(a, 1)))].join(' ').replace(/[\u2066\u2069]/g, '');
+  [r.title, ...r.tags, r.author ?? '', ...r.steps.flatMap((s) => s.add.map((a) => scale(a, 1))),
+    ...r.variants.flatMap((v) => [v.name, v.title ?? '']), ...variantIngredients(r.variants).map((a) => scale(a, 1))]
+    .join(' ').replace(/[\u2066\u2069]/g, '');
 const colors = ['#e9b44c', '#c8794a', '#a8493a'];
 ---
 <Base title="המתכונים של טופי">

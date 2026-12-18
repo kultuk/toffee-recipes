@@ -22,6 +22,7 @@ import RecipeBody from '../../components/RecipeBody.astro';
     import { getRecipe, profileUrl, editUrl } from '../../lib/api';
     import { tableHtml } from '../../lib/table';
     import { initRecipePage } from '../../lib/recipePage';
+    import { BASE_NAME, variantsOf } from '../../lib/variants';
     import { enableReport } from '../../lib/report';
     import { enableFavorite } from '../../lib/favorite';
 
@@ -46,13 +47,17 @@ import RecipeBody from '../../components/RecipeBody.astro';
         Object.assign($<HTMLImageElement>('#hero img'), { src: r.imageUrl, alt: r.title });
         $('#hero').hidden = false;
       }
-      const vegan = r.steps.some((s) => [s.do, ...s.add].some((a) => typeof a !== 'string' && a.vegan));
-      if (vegan) $('#vegan').hidden = false; else $('#vegan').remove();
+      const variants = variantsOf(r.steps, r.variants);
+      if (variants.length) {
+        const option = (value: string, text: string) => Object.assign(document.createElement('option'), { value, textContent: text });
+        $('#variant').replaceChildren(option('', r.baseName || BASE_NAME), ...variants.map((v) => option(v.name, v.name)));
+        $('.variant-pick').hidden = false;
+      } else $('.variant-pick').remove();
       $('#cards').setAttribute('aria-label', `${r.title}: מצב בישול`);
       $('#table-slot').outerHTML = tableHtml(r.steps);
       loading.remove();
       $('#recipe').hidden = false;
-      initRecipePage();
+      initRecipePage({ title: r.title, steps: r.steps, variants });
       enableReport($<HTMLButtonElement>('#report'), r.slug);
       enableFavorite($<HTMLButtonElement>('#fav'), r.slug);
     }

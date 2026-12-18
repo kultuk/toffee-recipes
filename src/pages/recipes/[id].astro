@@ -5,21 +5,27 @@ import { scale } from '../../lib/scale';
 import RecipeBody from '../../components/RecipeBody.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import { getPublished, profileUrl } from '../../lib/api';
+import { ownVariants, variantsOf } from '../../lib/variants';
 // The owner's recipes (YAML) and user recipes the owner approved (as approved)
 export async function getStaticPaths() {
   const own = (await getCollection('recipes')).map((r) => ({
     params: { id: r.id },
-    props: { title: r.data.title, steps: r.data.steps, tags: r.data.tags, image: r.data.image, imageUrl: null, author: null },
+    props: {
+      title: r.data.title, steps: r.data.steps, tags: r.data.tags, image: r.data.image, imageUrl: null, author: null,
+      variants: ownVariants(r.data.variants, r.data.steps), baseName: r.data.base,
+    },
   }));
   const users = (await getPublished()).map((r) => ({
     params: { id: r.slug },
-    props: { title: r.title, steps: r.steps, tags: r.tags, image: undefined, imageUrl: r.imageUrl, author: r.byOwner ? null : r.author },
+    props: {
+      title: r.title, steps: r.steps, tags: r.tags, image: undefined, imageUrl: r.imageUrl, author: r.byOwner ? null : r.author,
+      variants: variantsOf(r.steps, r.variants), baseName: r.baseName,
+    },
   }));
   return [...own, ...users];
 }
-const { title, steps, image, imageUrl, tags, author } = Astro.props;
+const { title, steps, image, imageUrl, tags, author, variants, baseName } = Astro.props;
 const { id } = Astro.params;
-const hasVegan = steps.some((s) => [s.do, ...s.add].some((a) => typeof a !== 'string' && a.vegan));
 const jsonLd = JSON.stringify({
   '@context': 'https://schema.org', '@type': 'Recipe', name: title, inLanguage: 'he',
   recipeIngredient: steps.flatMap((s) => s.add.map((a) => scale(a, 1))),
@@ -28,7 +34,7 @@ const jsonLd = JSON.stringify({
 ---
 <Base title={`${title} | המתכונים של טופי`} ogImage={`og/${id}.jpg`}>
   <SiteHeader link />
-  <RecipeBody id={id} title={title} tags={tags} image={image} imageUrl={imageUrl} steps={steps} hasVegan={hasVegan}>
+  <RecipeBody id={id} title={title} tags={tags} image={image} imageUrl={imageUrl} steps={steps} variants={variants} baseName={baseName}>
     {author && <p slot="byline" class="byline no-print">מתכון של <a href={profileUrl(author.profileId)}>{author.name}</a></p>}
   </RecipeBody>
   {author && <p class="report-line no-print"><button type="button" class="link" id="report" data-slug={id}>דיווח על המתכון</button></p>}

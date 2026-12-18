@@ -2,7 +2,7 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import type { Doc, Id } from './_generated/dataModel';
-import { amount, status, step, type Amount, type Step } from './validators';
+import { amount, status, step, variant, type Amount, type Step, type Variant } from './validators';
 import { countRecipe, currentUser, quotaOf, recipeCount } from './users';
 import { randomId } from './ids';
 import { limit } from './limits';
@@ -16,7 +16,7 @@ import { MAX_PHOTO_BYTES } from './photo';
 import { notify } from './push';
 import { MAX_COOKS } from './cooks';
 
-const MAX = { title: 80, tags: 8, steps: 60, add: 30, text: 300, image: MAX_PHOTO_BYTES };
+const MAX = { title: 80, tags: 8, steps: 60, add: 30, text: 300, image: MAX_PHOTO_BYTES, variants: 5, name: 30 };
 // Photo formats only: an SVG or HTML file could carry a script, served from the backend's address
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -25,6 +25,8 @@ const recipeView = v.object({
   title: v.string(),
   tags: v.array(v.string()),
   steps: v.array(step),
+  variants: v.optional(v.array(variant)),
+  baseName: v.optional(v.string()),
   imageUrl: v.union(v.string(), v.null()),
   status,
   updatedAt: v.number(),
@@ -51,6 +53,8 @@ async function view(ctx: QueryCtx, r: Doc<'recipes'>, viewer: Id<'users'> | unde
     title: r.title,
     tags: r.tags,
     steps: r.steps,
+    variants: r.variants,
+    baseName: r.baseName,
     imageUrl: r.imageId ? await ctx.storage.getUrl(r.imageId) : null,
     status: r.status,
     updatedAt: r.updatedAt,
@@ -104,7 +108,10 @@ export async function publishNow(ctx: MutationCtx, r: Doc<'recipes'>) {
     status: 'public',
     changed: false,
     note: undefined,
-    published: { title: r.title, tags: r.tags, steps: r.steps, imageId: r.imageId, at: r.published?.at ?? Date.now() },
+    published: {
+      title: r.title, tags: r.tags, steps: r.steps, variants: r.variants, baseName: r.baseName,
+      imageId: r.imageId, at: r.published?.at ?? Date.now(),
+    },
   });
   await rebuildSoon(ctx);
 }
@@ -188,7 +195,7 @@ export const personal = query({
         slug: r.slug, title: c.title, tags: c.tags, imageUrl: c.imageUrl, stepCount: c.stepCount,
         ingredientCount: c.ingredientCount, author: author?.name ?? '', mine: r.authorId === user._id,
         cook: fromCook.has(r._id),
-        ingredients: r.steps.flatMap((s) => s.add),
+        ingredients: [...r.steps.flatMap((s) => s.add), ...variantIngredients(r.variants ?? [])],
       };
     }));
   },
@@ -246,6 +253,40 @@ function cleanSteps(steps: Step[]): Step[] {
   });
 }
 
+// Every ingredient a variant uses, for the search (as in src/lib/variants.ts)
+const variantIngredients = (variants: Variant[]) =>
+  variants.flatMap((v) => v.steps.flatMap((c) => [...(c.swap ?? []).flatMap((x) => (x.to ? [x.to] : [])), ...(c.extra ?? [])]));
+
+// Variants follow the steps one to one; a swap names one of its step's ingredients
+function cleanVariants(variants: Variant[], steps: Step[]): Variant[] {
+  if (variants.length > MAX.variants) throw new ConvexError(`אפשר עד ${MAX.variants} גרסאות`);
+  const names = new Set<string>();
+  return variants.map((v) => {
+    const name = clean(v.name, MAX.name, 'שם הגרסה');
+    if (names.has(name)) throw new ConvexError('יש שתי גרסאות באותו שם');
+    names.add(name);
+    if (v.steps.length !== steps.length) throw new ConvexError('הגרסה לא מתאימה לשלבים של המתכון');
+    const title = v.title?.trim() ? clean(v.title, MAX.title, 'שם המתכון בגרסה') : undefined;
+    return {
+      name,
+      ...(title && { title }),
+      steps: v.steps.map((c, k) => {
+        const seen = new Set<number>();
+        for (const x of c.swap ?? []) {
+          if (!Number.isInteger(x.i) || x.i < 0 || x.i >= steps[k].add.length || seen.has(x.i)) throw new ConvexError('הגרסה לא מתאימה לשלבים של המתכון');
+          seen.add(x.i);
+        }
+        if ((c.extra?.length ?? 0) > MAX.add) throw new ConvexError('יותר מדי מצרכים בשלב');
+        return {
+          ...(c.do !== undefined && { do: cleanAmount(c.do) }),
+          ...(c.swap?.length && { swap: c.swap.map((x) => ({ i: x.i, to: x.to === null ? null : cleanAmount(x.to) })) }),
+          ...(c.extra?.length && { extra: c.extra.map(cleanAmount) }),
+        };
+      }),
+    };
+  });
+}
+
 // Before a photo is stored (photos.upload): a signed-in user, within the upload limits
 export const allowUpload = internalMutation({
   args: {},
@@ -266,6 +307,9 @@ export const save = mutation({
     title: v.string(),
     tags: v.array(v.string()),
     steps: v.array(v.object({ do: amount, add: v.array(amount) })),
+    // Left out by pages from before variants: the stored ones stay while they still fit the steps
+    variants: v.optional(v.array(variant)),
+    baseName: v.optional(v.string()),
     // A new photo, null to remove the photo, or left out to keep it
     imageId: v.optional(v.union(v.id('_storage'), v.null())),
   },
@@ -288,6 +332,12 @@ export const save = mutation({
     };
     const r = args.slug ? await bySlug(ctx, args.slug) : null;
     if (args.slug && (!r || r.authorId !== user._id)) throw new ConvexError('המתכון לא נמצא');
+    let variants: Variant[] | undefined;
+    if (args.variants !== undefined) variants = cleanVariants(args.variants, fields.steps);
+    else if (r?.variants) try { variants = cleanVariants(r.variants, fields.steps); } catch { /* no longer fits */ }
+    const baseName = args.baseName?.trim() ? clean(args.baseName, MAX.name, 'שם המתכון הבסיסי')
+      : args.variants === undefined ? r?.baseName : undefined;
+    Object.assign(fields, { variants: variants?.length ? variants : undefined, baseName: variants?.length ? baseName : undefined });
     if (args.imageId) {
       const file = await ctx.db.system.get('_storage', args.imageId);
       if (!file || !IMAGE_TYPES.includes(file.contentType ?? '') || file.size > MAX.image) throw new ConvexError('תמונה לא תקינה');
@@ -361,6 +411,8 @@ export const published = query({
     title: v.string(),
     tags: v.array(v.string()),
     steps: v.array(step),
+    variants: v.optional(v.array(variant)),
+    baseName: v.optional(v.string()),
     imageUrl: v.union(v.string(), v.null()),
     at: v.number(),
     author: v.object({ name: v.string(), profileId: v.string() }),
@@ -376,6 +428,8 @@ export const published = query({
         title: p.title,
         tags: p.tags,
         steps: p.steps,
+        variants: p.variants,
+        baseName: p.baseName,
         imageUrl: p.imageId ? await ctx.storage.getUrl(p.imageId) : null,
         at: p.at,
         author: { name: author?.name ?? '', profileId: author?.profileId ?? '' },

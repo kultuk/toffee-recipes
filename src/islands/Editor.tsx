@@ -12,17 +12,47 @@ import { copyText, myUrl, recipeUrl } from '../lib/api';
 import { readRecipe, type ImportedRecipe } from '../lib/importRecipe';
 import { tableHtml, enableDrag } from '../lib/table';
 import { PROMPT } from '../lib/recipePrompt';
+import { BASE_NAME, MAX_VARIANTS, applyVariant, variantsOf, variantsYaml, type Variant } from '../lib/variants';
 
 type Amount = RecipeInput['steps'][number]['do'];
 // Each line keeps the stored amount it came from, so editing doesn't lose its extra forms
-// (one/half/vegan…) unless the text itself changes
-interface Line { text: string; from?: Amount }
-interface StepDraft { key: number; do: Line; add: Line[] }
+// (one/half…) unless the text itself changes. `alt` is what each variant (by id) puts in its place:
+// a line, or null when the variant removes it; an empty line is "as in the base".
+interface Line { text: string; from?: Amount; alt?: Record<number, Line | null> }
+interface StepDraft { key: number; do: Line; add: Line[]; extra?: Record<number, Line[]> } // extra: only in a variant
+interface VariantDraft { id: number; name: string; title: string }
 
 let nextKey = 1;
 const plain = (a: Amount) => scale(a as never, 1).replace(/[⁦-⁩]/g, '');
-const line = (a: Amount): Line => ({ text: plain(a), from: a });
+// Older recipes kept a vegan form on the amount itself; it is a variant now (variantsOf)
+const noVegan = (a: Amount): Amount => {
+  if (typeof a === 'string' || !('vegan' in a)) return a;
+  const { vegan: _, ...rest } = a;
+  return rest;
+};
+const line = (a: Amount): Line => ({ text: plain(noVegan(a)), from: noVegan(a) });
 const emptyStep = (): StepDraft => ({ key: nextKey++, do: { text: '' }, add: [{ text: '' }] });
+
+// Stored steps and variants as the form's drafts
+function toDrafts(steps: { do: Amount; add: Amount[] }[], variants: Variant[]): { steps: StepDraft[]; variants: VariantDraft[] } {
+  const ids = variants.map(() => nextKey++);
+  return {
+    variants: variants.map((v, n) => ({ id: ids[n], name: v.name, title: v.title ?? '' })),
+    steps: steps.map((s, k) => {
+      const d: StepDraft = { key: nextKey++, do: line(s.do), add: s.add.length ? s.add.map(line) : [{ text: '' }] };
+      variants.forEach((v, n) => {
+        const c = v.steps[k] ?? {};
+        if (c.do !== undefined) d.do.alt = { ...d.do.alt, [ids[n]]: line(c.do as Amount) };
+        for (const x of c.swap ?? []) {
+          const l = d.add[x.i];
+          if (l) l.alt = { ...l.alt, [ids[n]]: x.to === null ? null : line(x.to as Amount) };
+        }
+        if (c.extra?.length) d.extra = { ...d.extra, [ids[n]]: c.extra.map((a) => line(a as Amount)) };
+      });
+      return d;
+    }),
+  };
+}
 
 // "2 כוסות קמח" and "כף שמן" double; "קורט מלח" stays as it is
 function toAmount({ text, from }: Line): Amount {
@@ -36,6 +66,35 @@ function toAmount({ text, from }: Line): Amount {
 function keepOrText({ text, from }: Line): Amount {
   const t = text.trim().replace(/\s+/g, ' ');
   return from !== undefined && plain(from) === t ? from : t;
+}
+
+const filled = (l: Line) => !!l.text.trim();
+
+// The recipe as it will be saved: the steps (empty lines and steps dropped) and each variant along them
+function build(steps: StepDraft[], variants: VariantDraft[]) {
+  const kept = steps
+    .map((s) => ({ ...s, add: s.add.filter(filled) }))
+    .filter((s) => filled(s.do) || s.add.length);
+  return {
+    steps: kept.map((s) => ({ do: keepOrText(s.do), add: s.add.map(toAmount) })),
+    variants: variants.map((v) => ({
+      name: v.name.trim(),
+      ...(v.title.trim() && { title: v.title.trim() }),
+      steps: kept.map((s) => {
+        const alt = s.do.alt?.[v.id];
+        const swap = s.add.flatMap((l, i): { i: number; to: Amount | null }[] => {
+          const a = l.alt?.[v.id];
+          return a === null ? [{ i, to: null }] : a && filled(a) ? [{ i, to: toAmount(a) }] : [];
+        });
+        const extra = (s.extra?.[v.id] ?? []).filter(filled).map(toAmount);
+        return {
+          ...(alt && filled(alt) && { do: keepOrText(alt) }),
+          ...(swap.length && { swap }),
+          ...(extra.length && { extra }),
+        };
+      }),
+    })),
+  };
 }
 
 // A photo at most 1600px on its longer side, re-encoded as JPEG, which also drops its metadata (e.g. location);
@@ -70,7 +129,7 @@ function CopyPrompt() {
 
 // The recipe as YAML in the /format/ shape, for the "למתקדמים" mode. An amount keeps its stored form
 // (vegan, fixed amounts…) while its text is unchanged, so switching modes loses nothing.
-async function toYaml(title: string, tags: string[], steps: StepDraft[]): Promise<string> {
+async function toYaml(title: string, tags: string[], steps: StepDraft[], variants: VariantDraft[], baseName: string): Promise<string> {
   const { Document } = await import('yaml');
   // Key order differs once stored, so compare with sorted keys
   const sorted = (_: string, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v);
@@ -81,12 +140,17 @@ async function toYaml(title: string, tags: string[], steps: StepDraft[]): Promis
     if (from === undefined || typeof from === 'string' || plain(from) !== t || same(from, parseAmount(t))) return t;
     return from;
   };
+  const built = build(steps, variants);
+  // A variant's line: plain text where reading it back gives the same amount
+  const value = (a: Amount) => (typeof a === 'string' || same(a, parseAmount(plain(a))) ? plain(a) : a);
   const doc = new Document({
     title: title.trim(),
     tags,
     steps: steps
       .map((s) => ({ do: amount(s.do), add: s.add.filter((l) => l.text.trim()).map(amount) }))
       .filter((s) => s.do || s.add.length),
+    ...(built.variants.length && baseName.trim() && { base: baseName.trim() }),
+    ...(built.variants.length && { variants: variantsYaml(built.variants as never, built.steps as never, value as never) }),
   });
   (doc.get('tags', true) as { flow?: boolean }).flow = true;
   return doc.toString({ lineWidth: 0, flowCollectionPadding: false });
@@ -135,8 +199,11 @@ function Advanced({ text, onText }: { text: string; onText: (t: string) => void 
     return () => { live = false; clearTimeout(t); };
   }, [text]);
 
+  const [shown, setShown] = useState('');
   // Ingredients are read as the form reads them when saving, so the preview doubles the same way
-  const steps = result?.steps.map((s) => ({ do: s.do, add: s.add.map((a) => (typeof a === 'string' ? (parseAmount(a) as Amount) : a)) }));
+  const read = (a: Amount) => (typeof a === 'string' ? (parseAmount(a) as Amount) : a);
+  const variant = result?.variants.find((v) => v.name === shown);
+  const steps = result && applyVariant(result.steps as never, variant).map((s) => ({ do: s.do as Amount, add: s.add.map((a) => read(a as Amount)) }));
 
   return (
     <div className="paste">
@@ -154,7 +221,16 @@ function Advanced({ text, onText }: { text: string; onText: (t: string) => void 
       {error && <p className="error" role="alert">{error}</p>}
       {result && steps && (
         <div className="paste-preview">
-          <h3>{result.title}</h3>
+          <h3>{variant?.title || result.title}</h3>
+          {result.variants.length > 0 && (
+            <label className="row">
+              גרסה:
+              <select value={shown} onChange={(e) => setShown(e.target.value)}>
+                <option value="">{result.baseName || BASE_NAME}</option>
+                {result.variants.map((v) => <option key={v.name} value={v.name}>{v.name}</option>)}
+              </select>
+            </label>
+          )}
           {result.tags.length > 0 && <p className="note">תגיות: {result.tags.join(', ')}</p>}
           {result.dropped.length > 0 && <p className="note">תגיות שאינן ברשימה של האתר ולא יישמרו: {result.dropped.join(', ')}</p>}
           <TablePreview steps={steps} />
@@ -164,8 +240,72 @@ function Advanced({ text, onText }: { text: string; onText: (t: string) => void 
   );
 }
 
-const draftsOf = (r: ImportedRecipe): StepDraft[] =>
-  r.steps.map((s) => ({ key: nextKey++, do: line(s.do), add: s.add.length ? s.add.map(line) : [{ text: '' }] }));
+
+// A variant's tab: each line of the base recipe, with what the variant puts in its place
+function VariantTab({ variant, steps, onVariant, onRemove, setLine, setAlt, setExtra }: {
+  variant: VariantDraft;
+  steps: StepDraft[];
+  onVariant: (v: VariantDraft) => void;
+  onRemove: () => void;
+  setLine: (k: number, j: number, f: (l: Line) => Line) => void;
+  setAlt: (l: Line, id: number, a: Line | null | undefined) => Line;
+  setExtra: (k: number, id: number, f: (ls: Line[]) => Line[]) => void;
+}) {
+  const id = variant.id;
+  const row = (k: number, j: number, l: Line, canRemove: boolean) => {
+    const alt = l.alt?.[id];
+    return (
+      <div className={`variant-row${j < 0 ? ' variant-do' : ''}`} key={j}>
+        <span className={`base-line${alt === null ? ' gone' : ''}`}>{l.text}</span>
+        {alt === null ? (
+          <>
+            <span className="dropped">מוסר בגרסה הזו</span>
+            <button type="button" className="ink small" onClick={() => setLine(k, j, (x) => setAlt(x, id, undefined))}>ביטול</button>
+          </>
+        ) : (
+          <>
+            <input value={alt?.text ?? ''} placeholder="כמו בבסיס" aria-label={`במקום: ${l.text}`}
+              onChange={(e) => setLine(k, j, (x) => setAlt(x, id, { ...(x.alt?.[id] ?? {}), text: e.target.value, from: x.alt?.[id]?.from }))} />
+            {canRemove && <button type="button" className="ink small" onClick={() => setLine(k, j, (x) => setAlt(x, id, null))}>הסרה</button>}
+          </>
+        )}
+      </div>
+    );
+  };
+  return (
+    <>
+      <div className="variant-head ink">
+        <label className="field">
+          <span>שם הגרסה (בבחירה בעמוד המתכון)</span>
+          <input value={variant.name} onChange={(e) => onVariant({ ...variant, name: e.target.value })} maxLength={30} placeholder="בצל" required />
+        </label>
+        <label className="field">
+          <span>שם המתכון בגרסה הזו (לא חובה)</span>
+          <input value={variant.title} onChange={(e) => onVariant({ ...variant, title: e.target.value })} maxLength={80} placeholder="פשטידת בצל" />
+        </label>
+        <p className="note">בכל שורה: מימין המתכון הבסיסי, משמאל מה שבא במקומו בגרסה הזו. שדה ריק: כמו בבסיס.</p>
+        <button type="button" className="ink danger small" onClick={onRemove}>מחיקת הגרסה</button>
+      </div>
+      <ol className="steps">
+        {steps.map((s, k) => (filled(s.do) || s.add.some(filled)) && (
+          <li key={s.key} className="step-card ink">
+            <div className="step-head"><strong>שלב {k + 1}</strong></div>
+            {filled(s.do) && row(k, -1, s.do, false)}
+            {s.add.map((l, j) => filled(l) && row(k, j, l, true))}
+            {(s.extra?.[id] ?? []).map((l, j) => (
+              <div className="variant-row" key={`x${j}`}>
+                <span className="base-line added">רק בגרסה הזו</span>
+                <input value={l.text} placeholder="כפית סוכר" onChange={(e) => setExtra(k, id, (ls) => ls.map((y, n) => (n === j ? { ...y, text: e.target.value } : y)))} />
+                <button type="button" className="ink small" onClick={() => setExtra(k, id, (ls) => ls.filter((_, n) => n !== j))} >הסרה</button>
+              </div>
+            ))}
+            <button type="button" className="link" onClick={() => setExtra(k, id, (ls) => [...ls, { text: '' }])}>+ מצרך רק בגרסה הזו</button>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
 
 function Form({ slug }: { slug: string | null }) {
   const existing = useOwnRecipe(slug);
@@ -174,6 +314,9 @@ function Form({ slug }: { slug: string | null }) {
   const [title, setTitle] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [steps, setSteps] = useState<StepDraft[]>([emptyStep()]);
+  const [variants, setVariants] = useState<VariantDraft[]>([]);
+  const [baseName, setBaseName] = useState('');
+  const [tab, setTab] = useState(0); // 0: the base recipe; otherwise a variant's id
   const [photo, setPhoto] = useState<Blob | null | undefined>(undefined);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -187,7 +330,10 @@ function Form({ slug }: { slug: string | null }) {
     if (!existing || loaded) return;
     setTitle(existing.title);
     setTags(existing.tags.filter(isTag)); // tags from before the tag list are dropped
-    setSteps(existing.steps.map((s) => ({ key: nextKey++, do: line(s.do), add: s.add.map(line) })));
+    const d = toDrafts(existing.steps, variantsOf(existing.steps as never, existing.variants as never) as Variant[]);
+    setSteps(d.steps);
+    setVariants(d.variants);
+    setBaseName(existing.baseName ?? '');
     setPreview(existing.imageUrl);
     setLoaded(true);
   }, [existing, loaded]);
@@ -206,7 +352,7 @@ function Form({ slug }: { slug: string | null }) {
   async function toYamlMode() {
     if (mode === 'yaml') return;
     const filled = title.trim() || tags.length || steps.some((st) => st.do.text.trim() || st.add.some((l) => l.text.trim()));
-    setYamlText(filled ? await toYaml(title, tags, steps) : '');
+    setYamlText(filled ? await toYaml(title, tags, steps, variants, baseName) : '');
     setError('');
     setMode('yaml');
   }
@@ -218,7 +364,11 @@ function Form({ slug }: { slug: string | null }) {
         const r = await readRecipe(yamlText);
         setTitle(r.title);
         setTags(r.tags);
-        setSteps(draftsOf(r));
+        const d = toDrafts(r.steps, r.variants);
+        setSteps(d.steps);
+        setVariants(d.variants);
+        setBaseName(r.baseName);
+        setTab(0);
       } catch (err) {
         if (!confirm(`${(err as Error).message}\n\nלחזור לטופס בלי מה שכתוב כאן?`)) return;
       }
@@ -241,27 +391,29 @@ function Form({ slug }: { slug: string | null }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError('');
-    let recipe = { title, tags, steps };
+    let recipe = { title, tags, steps, variants, baseName };
     if (mode === 'yaml') {
       try {
         const r = await readRecipe(yamlText);
-        recipe = { title: r.title, tags: r.tags, steps: draftsOf(r) };
+        recipe = { title: r.title, tags: r.tags, ...toDrafts(r.steps, r.variants), baseName: r.baseName };
       } catch (err) {
         return setError((err as Error).message);
       }
     }
-    const clean = recipe.steps
-      .map((s) => ({ do: s.do, add: s.add.filter((l) => l.text.trim()) }))
-      .filter((s) => s.do.text.trim() || s.add.length);
-    if (clean.some((s) => !s.do.text.trim())) return setError('לכל שלב צריך הוראה (מה עושים)');
-    if (!clean.length) return setError('צריך לפחות שלב אחד');
+    const built = build(recipe.steps, recipe.variants);
+    if (built.steps.some((s) => !plain(s.do as Amount).trim())) return setError('לכל שלב צריך הוראה (מה עושים)');
+    if (!built.steps.length) return setError('צריך לפחות שלב אחד');
+    if (built.variants.some((v) => !v.name)) return setError('לכל גרסה צריך שם');
+    if (new Set(built.variants.map((v) => v.name)).size < built.variants.length) return setError('יש שתי גרסאות באותו שם');
     setBusy(true);
     try {
       const saved = await saveRecipe({
         slug: slug ?? undefined,
         title: recipe.title,
         tags: recipe.tags,
-        steps: clean.map((s) => ({ do: keepOrText(s.do), add: s.add.map(toAmount) })),
+        steps: built.steps,
+        variants: built.variants as never,
+        baseName: recipe.baseName.trim() || undefined,
         photo,
       });
       location.href = recipeUrl(saved);
@@ -283,10 +435,30 @@ function Form({ slug }: { slug: string | null }) {
     }
   }
 
-  // The steps as they will be saved, for the table preview (an instruction that is still empty shows as blank)
-  const formSteps = steps
-    .map((st) => ({ do: keepOrText(st.do), add: st.add.filter((l) => l.text.trim()).map(toAmount) }))
-    .filter((st) => st.do || st.add.length);
+  // The recipe as it will be saved, for the table preview of the tab shown (an instruction still empty shows as blank)
+  const built = build(steps, variants);
+  const active = variants.find((v) => v.id === tab);
+  const activeIndex = variants.findIndex((v) => v.id === tab);
+  const formSteps = applyVariant(built.steps as never, built.variants[activeIndex] as never) as { do: Amount; add: Amount[] }[];
+  const setLine = (k: number, j: number, f: (l: Line) => Line) =>
+    change(k, (x) => (j < 0 ? { ...x, do: f(x.do) } : { ...x, add: x.add.map((y, n) => (n === j ? f(y) : y)) }));
+  const setAlt = (l: Line, id: number, a: Line | null | undefined): Line => {
+    const alt = { ...l.alt };
+    if (a === undefined) delete alt[id]; else alt[id] = a;
+    return { ...l, alt };
+  };
+  const setExtra = (k: number, id: number, f: (ls: Line[]) => Line[]) =>
+    change(k, (x) => ({ ...x, extra: { ...x.extra, [id]: f(x.extra?.[id] ?? []) } }));
+  function addVariant() {
+    const id = nextKey++;
+    setVariants((all) => [...all, { id, name: '', title: '' }]);
+    setTab(id);
+  }
+  function removeVariant(id: number) {
+    if (!confirm('למחוק את הגרסה?')) return;
+    setVariants((all) => all.filter((v) => v.id !== id));
+    setTab(0);
+  }
 
   const photoField = (
     <div className="field">
@@ -329,6 +501,34 @@ function Form({ slug }: { slug: string | null }) {
           {photoField}
 
           <h2>שלבים</h2>
+          <div className="tabs variant-tabs" role="tablist" aria-label="גרסאות">
+            <button type="button" role="tab" className="ink" aria-selected={tab === 0} onClick={() => setTab(0)}>
+              {variants.length ? `בסיס: ${baseName.trim() || BASE_NAME}` : 'המתכון'}
+            </button>
+            {variants.map((v) => (
+              <button type="button" role="tab" key={v.id} className="ink" aria-selected={tab === v.id} onClick={() => setTab(v.id)}>
+                {v.name.trim() || 'גרסה חדשה'}
+              </button>
+            ))}
+            {variants.length < MAX_VARIANTS && <button type="button" className="ink add-variant" onClick={addVariant}>+ גרסה</button>}
+          </div>
+          {active ? (
+            <VariantTab
+              variant={active}
+              steps={steps}
+              onVariant={(v) => setVariants((all) => all.map((x) => (x.id === v.id ? v : x)))}
+              onRemove={() => removeVariant(active.id)}
+              setLine={setLine}
+              setAlt={setAlt}
+              setExtra={setExtra}
+            />
+          ) : (<>
+          {variants.length > 0 && (
+            <label className="field">
+              <span>שם המתכון הבסיסי בבחירת הגרסה (לא חובה)</span>
+              <input value={baseName} onChange={(e) => setBaseName(e.target.value)} maxLength={30} placeholder={BASE_NAME} />
+            </label>
+          )}
           <p className="note">בכל שלב: מה עושים, ואילו מצרכים מוסיפים בו. כמות בתחילת השורה ("2 כוסות קמח") תוכפל כשמכפילים את המתכון.</p>
           <ol className="steps">
             {steps.map((s, i) => (
@@ -359,9 +559,10 @@ function Form({ slug }: { slug: string | null }) {
             ))}
           </ol>
           <button type="button" className="ink" onClick={() => setSteps((all) => [...all, emptyStep()])}>+ שלב</button>
+          </>)}
           {formSteps.length > 0 && (
             <div className="paste-preview">
-              <h2>תצוגה מקדימה</h2>
+              <h2>תצוגה מקדימה{active ? `: ${active.title.trim() || active.name.trim() || 'גרסה חדשה'}` : ''}</h2>
               <TablePreview steps={formSteps} />
             </div>
           )}
@@ -373,7 +574,11 @@ function Form({ slug }: { slug: string | null }) {
         <button type="submit" className="ink primary" disabled={busy}>{busy ? 'שומר…' : 'שמירה'}</button>
         {slug && <button type="button" className="ink danger" disabled={busy} onClick={remove}>מחיקת המתכון</button>}
       </div>
-      <p className="note">אחרי השמירה המתכון זמין לכל מי שיש לו את הקישור. הוא לא מופיע בעמוד הראשי.</p>
+      <p className="note">
+        {localStorage.getItem('toffee.admin')
+          ? 'המתכונים שלך עולים לעמוד הראשי עם השמירה.'
+          : 'אחרי השמירה המתכון זמין לכל מי שיש לו את הקישור. הוא לא מופיע בעמוד הראשי.'}
+      </p>
     </form>
   );
 }

@@ -106,3 +106,17 @@ button.link.danger { color: #b3261e; }
 .push-ask p { margin: 0; }
 .push-ask .row { justify-content: center; }
 .push-ask button { font: inherit; padding: .4rem 1rem; cursor: pointer; }
+/* Variants in the editor: a tab per variant, and in it each base line beside what replaces it */
+.variant-tabs { flex-wrap: wrap; justify-content: flex-start; margin: 0; }
+.variant-tabs .add-variant { border-style: dashed; }
+.variant-head { background: #fff; padding: 1rem; display: grid; gap: .75rem; }
+.variant-head .danger { justify-self: start; }
+/* base line | replacement | button: the same columns in every row, so the boxes line up */
+.variant-row { display: grid; grid-template-columns: 1fr 1fr 4.5rem; gap: .5rem; align-items: center; }
+.variant-row > button { justify-self: stretch; }
+.variant-row.variant-do { margin-bottom: .6rem; padding-bottom: .6rem; border-bottom: 1px dashed #d8cbb8; }
+.variant-row .base-line { min-width: 0; overflow-wrap: anywhere; color: #7a6a5c; font-size: .95rem; }
+.variant-row .base-line.gone { text-decoration: line-through; }
+.variant-row .base-line.added { color: #2d5a12; }
+.variant-row input { min-width: 0; width: 100%; }
+.variant-row .dropped { color: #8a2a22; font-size: .85rem; }

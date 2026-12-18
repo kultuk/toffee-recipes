@@ -4,10 +4,12 @@
 // and fill it in before calling initRecipePage() (src/lib/recipePage.ts).
 import { Image } from 'astro:assets';
 import RecipeTable from './RecipeTable.astro';
-import type { Step } from '../lib/table';
+import { BASE_NAME, type Step, type Variant } from '../lib/variants';
 import '../styles/table.css';
-interface Props { id?: string; title?: string; tags?: string[]; image?: ImageMetadata; imageUrl?: string | null; steps?: Step[]; hasVegan?: boolean }
-const { id, title, tags = [], image, imageUrl, steps, hasVegan = false } = Astro.props;
+interface Props { id?: string; title?: string; tags?: string[]; image?: ImageMetadata; imageUrl?: string | null; steps?: Step[]; variants?: Variant[]; baseName?: string }
+const { id, title, tags = [], image, imageUrl, steps, variants = [], baseName } = Astro.props;
+// For the page script (src/lib/recipePage.ts): the variants draw the table again
+const data = steps && JSON.stringify({ title, steps, variants }).replace(/</g, '\\u003c');
 const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
   <h1>{title}</h1>
@@ -18,7 +20,15 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   <slot name="hero" />
   <p class="tools">
     <button type="button" id="cook" class="ink no-print" aria-pressed="false">מצב בישול</button>
-    {(hasVegan || !steps) && <button type="button" id="vegan" class="ink no-print" aria-pressed="false" hidden={!hasVegan}>לטבען את המתכון</button>}
+    {(variants.length > 0 || !steps) && (
+      <label class="variant-pick no-print" hidden={!variants.length}>
+        גרסה:
+        <select id="variant" autocomplete="off">
+          <option value="">{baseName || BASE_NAME}</option>
+          {variants.map((v) => <option value={v.name}>{v.name}</option>)}
+        </select>
+      </label>
+    )}
     <button type="button" class="icon ink heart no-print" id="fav" data-recipe={id} aria-pressed="false" aria-label="הוספה למועדפים" title="הוספה למועדפים">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.7 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.9 1.2-1.8 2.8-2.9 4.8-2.9 3.6 0 5.5 3.5 4.4 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/></svg>
     </button>
@@ -33,6 +43,7 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
     <button type="button" class="arrow ink" id="fwd" aria-label="לשלבים הבאים" title="לשלבים הבאים">←</button>
   </div>
   {steps ? <RecipeTable steps={steps} /> : <div id="table-slot"></div>}
+  {data && <script type="application/json" id="recipe-data" set:html={data} />}
   <div id="bar" class="ink no-print" hidden>
     <p aria-live="polite"><strong id="bar-title"></strong> <span id="bar-text"></span></p>
     <ul id="bar-list"></ul>
@@ -69,6 +80,9 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   .hero img { display: block; width: 100%; height: auto; aspect-ratio: 32 / 21; object-fit: cover; }
   .tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
   .tools select { margin-inline-start: auto; } /* quantity on the left, with the heart */
+  .tools .variant-pick { display: flex; align-items: center; gap: .4rem; }
+  .tools .variant-pick[hidden] { display: none; }
+  .tools .variant-pick select { margin-inline-start: 0; }
   .tools .heart { margin-inline-start: auto; width: 2.5rem; height: 2.5rem; }
   .tools .heart + select { margin-inline-start: 0; }
   .hint { display: flex; align-items: center; gap: .5rem; font-size: .85rem; color: #7a6a5c; margin-bottom: .5rem; }
@@ -121,6 +135,7 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   select { font: inherit; padding: .25rem .5rem; border: 2.5px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); }
   button { font: inherit; padding: .5rem 1.25rem; cursor: pointer; }
   .actions { display: flex; gap: .5rem; }
+  .share-note { font-size: .9rem; color: var(--ink); margin-inline-start: .25rem; }
   button.icon { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; }
   button.icon svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   button.heart[aria-pressed='true'] svg { fill: #c0392b; stroke: #c0392b; }

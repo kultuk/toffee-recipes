@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
-import { status, step } from './validators';
+import { status, step, variant } from './validators';
 
 export default defineSchema({
   users: defineTable({
@@ -26,6 +26,8 @@ export default defineSchema({
     title: v.string(),
     tags: v.array(v.string()),
     steps: v.array(step),
+    variants: v.optional(v.array(variant)),
+    baseName: v.optional(v.string()), // the base recipe's name in the variant picker (default "רגיל")
     imageId: v.optional(v.id('_storage')),
     status, // link → waiting → public, or hidden by the owner
     updatedAt: v.number(),
@@ -34,6 +36,8 @@ export default defineSchema({
       title: v.string(),
       tags: v.array(v.string()),
       steps: v.array(step),
+      variants: v.optional(v.array(variant)),
+      baseName: v.optional(v.string()),
       imageId: v.optional(v.id('_storage')),
       at: v.number(),
     })),

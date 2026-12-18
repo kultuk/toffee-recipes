@@ -11,7 +11,15 @@ const scalable = {
 };
 export const amount = v.union(v.string(), v.object({ ...scalable, vegan: v.optional(v.object(scalable)) }));
 export const step = v.object({ do: amount, add: v.array(amount) });
+// A variant of the recipe (src/lib/variants.ts): one entry per step, with only what changes there
+export const variantStep = v.object({
+  do: v.optional(amount),
+  swap: v.optional(v.array(v.object({ i: v.number(), to: v.union(amount, v.null()) }))),
+  extra: v.optional(v.array(amount)),
+});
+export const variant = v.object({ name: v.string(), title: v.optional(v.string()), steps: v.array(variantStep) });
 export const status = v.union(v.literal('link'), v.literal('waiting'), v.literal('public'), v.literal('hidden'));
 
 export type Amount = Infer<typeof amount>;
 export type Step = Infer<typeof step>;
+export type Variant = Infer<typeof variant>;

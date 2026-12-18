@@ -8,7 +8,10 @@ export interface Step { do: Amount; add: Amount[] }
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const data = (a: Amount) => (typeof a === 'string' ? '' : ` data-amount="${esc(JSON.stringify(a))}"`);
 
-export function tableHtml(steps: Step[]): string {
+export const tableHtml = (steps: Step[]) => `<div class="frame ink"><div class="scroll">${tableInner(steps)}</div></div>`;
+
+// The table alone, to draw again inside the frame (another variant of the recipe)
+export function tableInner(steps: Step[]): string {
   const ingredients = steps.flatMap((s) => s.add);
   const total = ingredients.length;
   let count = 0;
@@ -26,7 +29,7 @@ export function tableHtml(steps: Step[]): string {
     const from = added.findIndex((n) => row < n);
     return `<tr><th class="ing" scope="row"${data(name)} data-from="${from}">${esc(scale(name, 1))}</th>${cells.join('')}</tr>`;
   });
-  return `<div class="frame ink"><div class="scroll"><table class="recipe-table"><thead>${head}</thead><tbody>${rows.join('')}</tbody></table></div></div>`;
+  return `<table class="recipe-table"><thead>${head}</thead><tbody>${rows.join('')}</tbody></table>`;
 }
 
 // With a mouse, drag the table sideways (touchpads and phones already scroll it)

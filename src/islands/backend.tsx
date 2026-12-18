@@ -62,6 +62,8 @@ export interface RecipeInput {
   title: string;
   tags: string[];
   steps: FunctionArgs<typeof api.recipes.save>['steps'];
+  variants?: FunctionArgs<typeof api.recipes.save>['variants'];
+  baseName?: string;
   photo?: Blob | null; // a new photo, null to remove it, undefined to keep it
 }
 

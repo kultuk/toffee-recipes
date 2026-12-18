@@ -2,7 +2,7 @@
 // The paste format for recipes, with a ready prompt to copy into any AI chat (src/lib/recipePrompt.ts)
 import Base from '../../layouts/Base.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
-import { EXAMPLE, PROMPT, PROMPT_PARTS } from '../../lib/recipePrompt';
+import { EXAMPLE, PROMPT, PROMPT_PARTS, VARIANT_EXAMPLE } from '../../lib/recipePrompt';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
 <Base title="הכנסה מהירה של מתכון | המתכונים של טופי">
@@ -38,6 +38,18 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
       <li><code>steps</code>: השלבים לפי הסדר. שלב בלי מצרכים חדשים: <code>add: []</code>.</li>
       <li>מצרך שמתחיל בכמות ("2 כוסות קמח", "חצי כוס סוכר", "כף שמן") יוכפל כשמכפילים את המתכון. מצרך בלי כמות ("קורט מלח") נשאר כמו שהוא. הוראות לא מוכפלות אף פעם.</li>
       <li>אפשר להדביק גם JSON באותו מבנה.</li>
+    </ul>
+
+    <h2>גרסאות</h2>
+    <p>מתכון יכול לבוא בכמה גרסאות: טבעונית, עם בצל במקום חצילים, עם מיץ תפוזים במקום מים. בעמוד המתכון בוחרים גרסה, והטבלה מתחלפת. הגרסאות כתובות אחרי השלבים, וכל גרסה כוללת רק את מה שמשתנה בה:</p>
+    <pre class="example yaml ink" dir="ltr">{VARIANT_EXAMPLE}</pre>
+    <ul>
+      <li><code>name</code>: שם הגרסה, כפי שהוא מופיע בבחירה בעמוד. <code>title</code>: שם המתכון בגרסה הזו (לא חובה).</li>
+      <li><code>replace</code>: שורה מהמתכון (מצרך או הוראה), ואחרי הנקודתיים מה שבא במקומה.</li>
+      <li><code>remove</code>: מצרכים שלא נכנסים בגרסה.</li>
+      <li><code>add</code>: ההוראה של השלב (או מספר השלב), ואחריה המצרכים שנוספים בו רק בגרסה הזו.</li>
+      <li>השורות נכתבות בדיוק כמו במתכון. שורה שמופיעה כמה פעמים מוחלפת בכל המקומות; כדי להחליף רק באחד, כותבים לפניה את ההוראה של השלב או את מספרו: <code>"3 / כף שמן"</code>.</li>
+      <li>בטופס כל גרסה היא לשונית, ושם כותבים ליד כל שורה מה בא במקומה.</li>
     </ul>
   </article>
 </Base>

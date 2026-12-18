@@ -1,6 +1,7 @@
 // The site's only door to the backend for pages without login (recipe and profile links).
 // Pages that need login use src/islands/backend.tsx. Keeping every call here and there
 // means a move away from Convex rewrites these two files and convex/, not the pages.
+import type { Variant } from './variants';
 import { ConvexHttpClient } from 'convex/browser';
 import { api } from '../../convex/_generated/api';
 import type { FunctionReturnType } from 'convex/server';
@@ -16,6 +17,8 @@ export interface UserRecipe {
   status: Status;
   updatedAt: number;
   author: { name: string; profileId: string };
+  variants?: Variant[];
+  baseName?: string;
 }
 export type Profile = NonNullable<FunctionReturnType<typeof api.recipes.profile>>;
 export type RecipeCard = Profile['recipes'][number];

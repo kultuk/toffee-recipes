@@ -148,6 +148,28 @@ describe('the main page', () => {
     expect((await owner.query(api.recipes.mine))[0].status).toBe('hidden');
   });
 
+  test('variants are kept, checked against the steps, and published with the recipe', async () => {
+    const t = setup();
+    const owner = await signedIn(t, 'owner', true);
+    const onion = { name: 'בצל', title: 'פשטידת בצל', steps: [{ swap: [{ i: 0, to: '4 בצלים' }, { i: 1, to: null }], extra: ['כפית סוכר'] }, {}] };
+    const slug = await owner.mutation(api.recipes.save, { ...recipe(), variants: [onion], baseName: 'חציל' });
+    const r = await owner.query(api.recipes.get, { slug });
+    expect([r!.variants, r!.baseName]).toEqual([[onion], 'חציל']);
+    expect((await t.query(api.recipes.published))[0].variants).toEqual([onion]);
+
+    // An edit from a page without variants keeps them while they still fit
+    await owner.mutation(api.recipes.save, { ...recipe('עוגה 2'), slug });
+    expect((await owner.query(api.recipes.get, { slug }))!.variants).toEqual([onion]);
+    await owner.mutation(api.recipes.save, { ...recipe('עוגה 3'), slug, steps: [recipe().steps[1]] });
+    expect((await owner.query(api.recipes.get, { slug }))!.variants).toBeUndefined();
+
+    const bad = (variants: unknown) => owner.mutation(api.recipes.save, { ...recipe(), variants: variants as never });
+    await expect(bad([{ name: 'x', steps: [{}] }])).rejects.toThrow('הגרסה לא מתאימה');
+    await expect(bad([{ name: 'x', steps: [{ swap: [{ i: 5, to: null }] }, {}] }])).rejects.toThrow('הגרסה לא מתאימה');
+    await expect(bad([{ name: 'x', steps: [{}, {}] }, { name: 'x', steps: [{}, {}] }])).rejects.toThrow('שתי גרסאות');
+    await expect(bad([{ name: ' ', steps: [{}, {}] }])).rejects.toThrow('שם הגרסה ריק');
+  });
+
   test('the request can be taken back', async () => {
     const t = setup();
     const dana = await signedIn(t, 'dana');

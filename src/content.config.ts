@@ -10,10 +10,7 @@ const fields = {
   quarter: z.string().optional(),
   at: z.record(z.string(), z.string()).optional(),
 };
-const amount = z.union([
-  z.string(),
-  z.object({ ...fields, vegan: z.object(fields).optional() }),
-]);
+const amount = z.union([z.string(), z.object(fields)]);
 
 export const collections = {
   recipes: defineCollection({
@@ -25,6 +22,8 @@ export const collections = {
       order: z.number().default(100),
       added: z.coerce.date(),
       steps: z.array(z.object({ do: amount, add: z.array(amount).default([]) })),
+      base: z.string().optional(), // the base recipe's name in the variant picker
+      variants: z.array(z.unknown()).optional(), // read with readVariants (src/lib/variants.ts)
     }),
   }),
 };

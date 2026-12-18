@@ -22,12 +22,22 @@ An ingredient or step is a plain string (never scales) or `{qty, many, one?, hal
 (`at` maps a page factor to fixed text, e.g. `0.5: 6 כפות חלב`);
 see `src/lib/scale.ts`. The page dropdown offers 0.5, 1, 2, 3, 4, 5.
 
-## Vegan version
-A scalable amount may carry `vegan: {...}` (same fields). If any does, the recipe page shows a toggle.
+## Variants
+A recipe may have variants (`src/lib/variants.ts`): "טבעוני", or "פשטידת בצל" from "פשטידת חצילים". The recipe page's
+"גרסה" picker (`#variant`, one at a time, kept in `?v=`) draws the table again from `#recipe-data`; cooking mode, the shared link
+and print follow it. Stored one entry per step with only what changes (`do`, `swap` by ingredient index or null to
+remove, `extra`), in the YAML files and pastes as a `variants:` block after the steps (`name`, `title?`, `replace`,
+`remove`, `add`, keyed by a line's text, or `"<step instruction or number> / <text>"` for one step; `base:` names the
+base recipe, default "רגיל"). `readVariants`/`variantsYaml` convert, with Hebrew errors and a "did you mean". An
+amount's old `vegan: {...}` is still read as a "טבעוני" variant (`variantsOf`); harira uses the new block.
+Editor: a tab per variant (`VariantTab` in `Editor.tsx`), each base line beside its replacement. Backend: `variants`
+and `baseName` on recipes and `published` (`cleanVariants`); saves from older pages keep them while they fit.
 
 ## Share
-Recipe pages have icon buttons for print and share. Share sends a PNG drawn by `src/lib/share.ts` (title, table with the current amounts, and the page address),
-falling back to a download.
+Recipe pages have icon buttons for print and share. Share sends the page's link (`location.href`, so it keeps the
+chosen variant `?v=`) through the phone's share sheet, or copies it and says "הקישור הועתק" (`shareLink` in
+`src/lib/api.ts`). `src/lib/share.ts` (`shareRecipe`: a PNG of the title, the table with the current amounts and the
+address) is kept but unused, in case the picture comes back.
 
 ## Search and tags
 Each recipe YAML has `tags`. The main page filters by tags (`?tag=a&tag=b`: a recipe needs all of them) and by

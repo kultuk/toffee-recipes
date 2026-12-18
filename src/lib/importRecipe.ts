@@ -3,12 +3,15 @@
 // doubles); the full amount objects of the recipe YAML files are taken too. The backend still checks it all.
 import type { Amount } from '../../convex/validators';
 import { isTag } from '../../convex/tags';
+import { readVariants, variantsOf, type Variant } from './variants';
 
 export interface ImportedRecipe {
   title: string;
   tags: string[];
   dropped: string[]; // tags not on the site's list
   steps: { do: Amount; add: Amount[] }[];
+  variants: Variant[]; // plain lines in them are left as text too
+  baseName: string;
 }
 
 const KEYS = ['qty', 'many', 'one', 'half', 'quarter', 'at'] as const;
@@ -116,5 +119,8 @@ export async function readRecipe(text: string): Promise<ImportedRecipe> {
     const add = step.add == null ? [] : Array.isArray(step.add) ? step.add : [step.add];
     return { do: todo, add: add.map((a, j) => amount(a, `${where}, מצרך ${j + 1}`)).filter((a) => a !== '') };
   });
-  return { title, tags, dropped, steps };
+  // An amount's old "vegan" form (the owner's files used to have it) becomes a variant too
+  const variants = (r.variants != null ? readVariants(r.variants, steps as never, amount as never) : variantsOf(steps as never, [])) as Variant[];
+  const baseName = typeof r.base === 'string' || typeof r.base === 'number' ? String(r.base).trim() : '';
+  return { title, tags, dropped, steps, variants, baseName };
 }
