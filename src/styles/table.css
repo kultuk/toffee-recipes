@@ -1,5 +1,6 @@
 /* The recipe table (src/lib/table.ts). Global, because user recipe pages draw it in the browser. */
-.frame { width: fit-content; max-width: 100%; }
+.frame { width: fit-content; max-width: 100%; scroll-margin-top: calc(var(--mini-h, 3.25rem) + .75rem); } /* clear of the small header bar */
+.recipe-table .step { scroll-margin-top: calc(var(--mini-h, 3.25rem) + .75rem); }
 .frame > .scroll { overflow-x: auto; }
 /* A scrollbar that is always visible, also where the system hides it until you scroll */
 @media (hover: hover) and (pointer: fine) {

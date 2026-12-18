@@ -74,7 +74,11 @@ The recipe table's frame is on `.frame`, outside the horizontal scroller, so it 
 
 ## Logo
 `src/images/logo.png` (transparent, margins trimmed) and the site name come from `src/components/SiteHeader.astro`,
-used on every page; on recipe pages both are one link to the main page. Recipe page order: header, centered title
+used on every page; scrolling down, the big logo and site name shrink (scroll-linked, in the header's script) into a
+small fixed bar (`.mini`: small logo, site name, and on recipe pages the
+recipe's name, following the h1; a name that doesn't fit beside the site name goes to its own line and wraps, never "…")
+at the top (so a recipe's name, and a variant's, is at most `MAX_TITLE` = 45 characters, in `convex/validators.ts`:
+two lines in the bar on a narrow phone); its height is kept in `--mini-h`, which the table's `scroll-margin-top` uses to stay clear of it; on recipe pages both are one link to the main page. Recipe page order: header, centered title
 and tags, photo, controls (quantity on the left), table. Headings are black (`--ink`).
 `public/favicon.png` (64px) and `public/apple-touch-icon.png` (180px, cream background) are made from it.
 Home-screen app: `public/manifest.webmanifest` (relative `start_url`/`scope`/icons, so it works under the GitHub base

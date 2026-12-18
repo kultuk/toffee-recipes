@@ -2,7 +2,7 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import type { Doc, Id } from './_generated/dataModel';
-import { amount, status, step, variant, type Amount, type Step, type Variant } from './validators';
+import { MAX_TITLE, amount, status, step, variant, type Amount, type Step, type Variant } from './validators';
 import { countRecipe, currentUser, quotaOf, recipeCount } from './users';
 import { randomId } from './ids';
 import { limit } from './limits';
@@ -16,7 +16,7 @@ import { MAX_PHOTO_BYTES } from './photo';
 import { notify } from './push';
 import { MAX_COOKS } from './cooks';
 
-const MAX = { title: 80, tags: 8, steps: 60, add: 30, text: 300, image: MAX_PHOTO_BYTES, variants: 5, name: 30 };
+const MAX = { title: MAX_TITLE, tags: 8, steps: 60, add: 30, text: 300, image: MAX_PHOTO_BYTES, variants: 5, name: 30 };
 // Photo formats only: an SVG or HTML file could carry a script, served from the backend's address
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -217,7 +217,7 @@ export const profile = query({
 function clean(s: string, max: number, what: string): string {
   const t = s.trim();
   if (!t) throw new ConvexError(`${what} ריק`);
-  if (t.length > max) throw new ConvexError(`${what} ארוך מדי`);
+  if (t.length > max) throw new ConvexError(`${what} ארוך מדי (עד ${max} תווים)`);
   return t;
 }
 

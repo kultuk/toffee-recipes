@@ -88,6 +88,8 @@ describe('writing recipes', () => {
     const t = setup();
     const dana = await signedIn(t, 'dana');
     await expect(dana.mutation(api.recipes.save, { ...recipe(), title: ' ' })).rejects.toThrow('שם המתכון ריק');
+    await expect(dana.mutation(api.recipes.save, { ...recipe(), title: 'א'.repeat(46) })).rejects.toThrow('שם המתכון ארוך מדי (עד 45 תווים)');
+    await dana.mutation(api.recipes.save, { ...recipe(), title: 'א'.repeat(45) }); // exactly at the limit
     await expect(dana.mutation(api.recipes.save, { ...recipe('x'.repeat(81)) })).rejects.toThrow('ארוך מדי');
     await expect(dana.mutation(api.recipes.save, { ...recipe(), steps: [] })).rejects.toThrow('אין שלבים');
     await expect(

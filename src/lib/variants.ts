@@ -4,6 +4,7 @@
 // only it adds. Stored that way (here, in Convex and in the built pages); written as text keys in the
 // YAML (readVariants / variantsYaml), where a key is a line's text as the base recipe shows it.
 import { scale, type Amount } from './scale';
+import { MAX_TITLE } from '../../convex/validators';
 
 export interface Step { do: Amount; add: Amount[] }
 export interface VariantStep {
@@ -156,6 +157,7 @@ export function readVariants(raw: unknown, steps: Step[], value: (v: unknown, wh
       }
     }
     const title = typeof v.title === 'string' ? v.title.trim() : '';
+    if (title.length > MAX_TITLE) throw new Error(`${where}: השם ארוך מדי (${title.length} תווים, ואפשר עד ${MAX_TITLE})`);
     return { name, ...(title && { title }), steps: out };
   });
 }

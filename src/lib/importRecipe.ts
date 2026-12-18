@@ -1,7 +1,7 @@
 // Reads a recipe pasted in the editor's "למתקדמים" box: YAML or JSON (JSON is YAML too) in the shape
 // described on /format/. Ingredients are plain lines, read like the editor's lines (a number at the start
 // doubles); the full amount objects of the recipe YAML files are taken too. The backend still checks it all.
-import type { Amount } from '../../convex/validators';
+import { MAX_TITLE, type Amount } from '../../convex/validators';
 import { isTag } from '../../convex/tags';
 import { readVariants, variantsOf, type Variant } from './variants';
 
@@ -102,6 +102,7 @@ export async function readRecipe(text: string): Promise<ImportedRecipe> {
   const r = data as Record<string, unknown>;
   const title = typeof r.title === 'string' || typeof r.title === 'number' ? String(r.title).trim() : '';
   if (!title) throw new Error('חסר שם המתכון (title)');
+  if (title.length > MAX_TITLE) throw new Error(`שם המתכון ארוך מדי: ${title.length} תווים, ואפשר עד ${MAX_TITLE}`);
 
   const rawTags = r.tags == null ? [] : Array.isArray(r.tags) ? r.tags : String(r.tags).split(',');
   const allTags = [...new Set(rawTags.map((t) => String(t).trim()).filter(Boolean))];

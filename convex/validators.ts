@@ -1,5 +1,8 @@
 import { v, type Infer } from 'convex/values';
 
+// A recipe's name: at most two lines in the small header bar on a phone (also a variant's own name)
+export const MAX_TITLE = 45;
+
 // The same shape as an amount in the recipe YAML files (see src/lib/scale.ts)
 const scalable = {
   qty: v.union(v.number(), v.array(v.number())),

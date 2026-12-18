@@ -5,6 +5,7 @@ import { Backend, errorText, useOwnRecipe, useRemoveRecipe, useSaveRecipe, useSe
 import { TagInput } from './TagInput';
 import { isTag } from '../../convex/tags';
 import { MAX_PHOTO_BYTES } from '../../convex/photo';
+import { MAX_TITLE } from '../../convex/validators';
 import { SignInGate } from './SignIn';
 import { scale } from '../lib/scale';
 import { parseAmount } from '../lib/amountText';
@@ -285,7 +286,7 @@ function VariantTab({ variant, steps, onVariant, onRemove, setLine, setAlt, setE
         </label>
         <label className="field">
           <span>שם המתכון בגרסה הזו (לא חובה)</span>
-          <input value={variant.title} onChange={(e) => onVariant({ ...variant, title: e.target.value })} maxLength={80} placeholder="פשטידת בצל" />
+          <input value={variant.title} onChange={(e) => onVariant({ ...variant, title: e.target.value })} maxLength={MAX_TITLE} placeholder="פשטידת בצל" />
         </label>
         <p className="note">בכל שורה: מימין המתכון הבסיסי, משמאל מה שבא במקומו בגרסה הזו. שדה ריק: כמו בבסיס.</p>
         <button type="button" className="ink danger small" onClick={onRemove}>מחיקת הגרסה</button>
@@ -495,7 +496,7 @@ function Form({ slug }: { slug: string | null }) {
         <>
           <label className="field">
             <span>שם המתכון</span>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={80} />
+            <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={MAX_TITLE} />
           </label>
           <div className="field">
             <span>תגיות</span>
