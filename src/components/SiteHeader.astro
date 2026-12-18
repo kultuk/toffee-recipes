@@ -66,7 +66,9 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   // The small bar: shown while the big header is off screen
   const mini = document.querySelector<HTMLElement>('.mini')!;
   const title = mini.querySelector<HTMLElement>('.mini-title')!;
-  const h1 = document.querySelector<HTMLElement>('main > h1');
+  // The page's own title: the built recipe pages have it right in <main>, /r/ one level down (in #recipe);
+  // never the header's own h1 (the site name, or a user's name on their page)
+  const h1 = [...document.querySelectorAll<HTMLElement>('main h1')].find((e) => !e.closest('.site')) ?? null;
   const text = mini.querySelector<HTMLElement>('.mini-text')!;
   // A recipe name that doesn't fit beside the site name goes to a line of its own (and wraps there,
   // never "…"). Measured on one line each time, so the choice can't flip back and forth.
@@ -82,6 +84,8 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   if (h1) new MutationObserver(setTitle).observe(h1, { childList: true, characterData: true, subtree: true });
   addEventListener('resize', layout);
   document.fonts.ready.then(layout);
+  // /r/ draws its recipe after loading (it is hidden till then): measure again when the page's size changes
+  new ResizeObserver(() => layout()).observe(document.querySelector('main')!);
 
   // The shrink: while the header scrolls away, the bar's logo and name (and on recipe pages the recipe's
   // name) are drawn over the big ones, moving and shrinking with the scroll until they rest in the bar.
@@ -112,7 +116,7 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
     if (bigName) from.name = centre(textBox(bigName));
     const fixed = (r: DOMRect): Box => ({ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width });
     to = { logo: fixed(miniLogo.getBoundingClientRect()), name: fixed(textBox(miniName)) };
-    titleMoves = !!h1 && !title.hidden && oneLine(h1) && oneLine(title);
+    titleMoves = !!h1 && h1.getClientRects().length > 0 && !title.hidden && oneLine(h1) && oneLine(title);
     if (titleMoves) { from.title = centre(textBox(h1!)); to.title = fixed(textBox(title)); originAtText(title); }
     range = Math.max(1, site.getBoundingClientRect().bottom + scrollY - mini.offsetHeight);
     update();

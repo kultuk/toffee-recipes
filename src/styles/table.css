@@ -2,17 +2,25 @@
 .frame { width: fit-content; max-width: 100%; scroll-margin-top: calc(var(--mini-h, 3.25rem) + .75rem); } /* clear of the small header bar */
 .recipe-table .step { scroll-margin-top: calc(var(--mini-h, 3.25rem) + .75rem); }
 .frame > .scroll { overflow-x: auto; }
+/* The second scrollbar, above the table (topScrollbar in table.ts) */
+.frame > .scroll-top { overflow-x: auto; overflow-y: hidden; }
+.frame > .scroll-top > div { height: 1px; }
+.frame > .scroll-top[hidden] { display: none; }
+/* Phones scroll the table by swiping and show no scrollbars */
+@media not ((hover: hover) and (pointer: fine)) { .frame > .scroll-top { display: none; } }
 /* A scrollbar that is always visible, also where the system hides it until you scroll */
 @media (hover: hover) and (pointer: fine) {
   .frame > .scroll { cursor: grab; }
   .frame > .scroll.dragging { cursor: grabbing; user-select: none; }
-  .frame > .scroll::-webkit-scrollbar { height: 12px; }
-  .frame > .scroll::-webkit-scrollbar-track { background: #f1ebe1; }
-  .frame > .scroll::-webkit-scrollbar-thumb { background: #a8998a; border: 3px solid #f1ebe1; border-radius: 6px; }
+  /* Clear of the ink frame's thick edge, above and below, while the table scrolls sideways */
+  .frame:has(> .scroll-top:not([hidden])) { padding: .35rem 0; background: #fff; }
+  .frame > .scroll::-webkit-scrollbar, .frame > .scroll-top::-webkit-scrollbar { height: 12px; }
+  .frame > .scroll::-webkit-scrollbar-track, .frame > .scroll-top::-webkit-scrollbar-track { background: #f1ebe1; }
+  .frame > .scroll::-webkit-scrollbar-thumb, .frame > .scroll-top::-webkit-scrollbar-thumb { background: #a8998a; border: 3px solid #f1ebe1; border-radius: 6px; }
 }
 /* Firefox only: Chrome would drop the styles above if it saw these */
 @supports (-moz-appearance: none) {
-  .frame > .scroll { scrollbar-width: auto; scrollbar-color: #a8998a #f1ebe1; }
+  .frame > .scroll, .frame > .scroll-top { scrollbar-width: auto; scrollbar-color: #a8998a #f1ebe1; }
 }
 .recipe-table { background: #fff; border-collapse: separate; border-spacing: 0; }
 .recipe-table th, .recipe-table td { border-bottom: 1px solid #bbb; border-left: 1px solid #bbb; padding: .6rem; vertical-align: middle; }
@@ -27,7 +35,10 @@
 .recipe-table .ing.before-start { color: #9a8a7a; font-style: italic; font-size: .85rem; }
 .recipe-table td.before { border-top: 0; border-left: 0; }
 .recipe-table .ing { position: sticky; right: 0; background: #fff; text-align: right; font-weight: 400; min-width: 8rem; max-width: 10rem; z-index: 1; }
-.recipe-table thead th { font-weight: 700; }
+.recipe-table thead th { font-weight: 700; background: #fff; position: relative; z-index: 2; }
+.recipe-table thead th.ing { z-index: 3; } /* over the steps' headings when the table scrolls sideways */
+/* Held under the header bar (stickyHead in table.ts): a line under it, to part it from the rows */
+.recipe-table.head-stuck thead th { box-shadow: 0 2px 0 var(--ink, #222); }
 .cooking .recipe-table .step { cursor: pointer; }
 .recipe-table .step.active { background: #f3c969; font-weight: 700; }
 .recipe-table thead th.active { background: #f3c969; }
@@ -46,5 +57,6 @@
   .recipe-table th, .recipe-table td { padding: 1.5mm; }
   .recipe-table td { min-width: 0; }
   .recipe-table .ing { position: static; min-width: 28mm; }
+  .recipe-table thead th { transform: none !important; box-shadow: none !important; }
   .recipe-table tr { break-inside: avoid; }
 }

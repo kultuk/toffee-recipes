@@ -5,7 +5,7 @@ import { scale } from './scale';
 // shareRecipe in ./share draws the table as a picture; kept for later, not used now
 import { shareLink } from './api';
 import { timerElement } from './timer';
-import { enableDrag, tableInner } from './table';
+import { enableDrag, stickyHead, tableInner, topScrollbar } from './table';
 import { applyVariant, type Step, type Variant } from './variants';
 
 export interface PageData { title: string; steps: Step[]; variants: Variant[] }
@@ -181,6 +181,8 @@ export function initRecipePage(data?: PageData) {
   addEventListener('resize', checkWidth);
   checkWidth();
   enableDrag(scroller);
+  const keepHead = stickyHead(scroller);
+  const sizeTopBar = topScrollbar(scroller);
 
   // Variants: the picker draws the table again; the address keeps the choice (?v=), to share it
   const pick = document.querySelector<HTMLSelectElement>('#variant');
@@ -196,6 +198,8 @@ export function initRecipePage(data?: PageData) {
     update();
     if (!cards.hidden) { fillCards(); goTo(current, false); }
     checkWidth();
+    keepHead();
+    sizeTopBar();
   }
   if (pick && data.variants.length) {
     const wanted = new URLSearchParams(location.search).get('v');

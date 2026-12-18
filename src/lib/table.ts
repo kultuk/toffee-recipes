@@ -39,6 +39,58 @@ export function tableInner(steps: Step[]): string {
   return `<table class="recipe-table"><thead>${head}</thead><tbody>${rows.join('')}</tbody></table>`;
 }
 
+// The steps' heading row stays in view, under the small header bar, while the page scrolls past a long
+// table. Not CSS sticky: the table's sideways scroller would hold it. Returns a call for after a redraw.
+export function stickyHead(scroller: HTMLElement) {
+  let queued = false;
+  const update = () => {
+    queued = false;
+    const table = scroller.querySelector<HTMLElement>('.recipe-table');
+    const cells = table ? [...table.querySelectorAll<HTMLElement>('thead th')] : [];
+    if (!table || !cells.length) return;
+    const bar = document.querySelector<HTMLElement>('.mini.docked');
+    const line = bar ? bar.getBoundingClientRect().bottom : 0;
+    const box = table.getBoundingClientRect(), head = cells[0].offsetHeight;
+    // Stops a row short of the table's end, so it never covers the last ingredient alone
+    const y = Math.max(0, Math.min(line - box.top, box.height - head * 2));
+    for (const c of cells) c.style.transform = y > 0 ? `translateY(${y}px)` : '';
+    table.classList.toggle('head-stuck', y > 0);
+  };
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  addEventListener('resize', update);
+  update();
+  return update;
+}
+
+// A second scrollbar above the table, moving with the one below it, so a long table can be scrolled
+// sideways without first scrolling down to its end. Shown only while the table is wider than its frame.
+// Returns a call for after a redraw (the width changes).
+export function topScrollbar(scroller: HTMLElement) {
+  const bar = document.createElement('div');
+  bar.className = 'scroll-top no-print';
+  bar.setAttribute('aria-hidden', 'true');
+  const inner = document.createElement('div');
+  bar.append(inner);
+  scroller.before(bar);
+  let from: HTMLElement | null = null; // which one is being scrolled, so they don't echo each other
+  const follow = (a: HTMLElement, b: HTMLElement) => a.addEventListener('scroll', () => {
+    if (from && from !== a) return;
+    from = a;
+    b.scrollLeft = a.scrollLeft;
+    requestAnimationFrame(() => { from = null; });
+  }, { passive: true });
+  follow(scroller, bar);
+  follow(bar, scroller);
+  const size = () => {
+    inner.style.width = `${scroller.scrollWidth}px`;
+    bar.hidden = scroller.scrollWidth <= scroller.clientWidth + 1;
+    bar.scrollLeft = scroller.scrollLeft;
+  };
+  addEventListener('resize', size);
+  size();
+  return size;
+}
+
 // With a mouse, drag the table sideways (touchpads and phones already scroll it)
 export function enableDrag(el: HTMLElement) {
   let startX = 0, startScroll = 0, dragging = false, moved = false;
