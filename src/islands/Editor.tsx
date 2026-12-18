@@ -172,9 +172,11 @@ function TablePreview({ steps }: { steps: { do: Amount; add: Amount[] }[] }) {
     <>
       <label className="row">
         כמות:
-        <select value={factor} onChange={(e) => setFactor(Number(e.target.value))}>
-          {[0.5, 1, 2, 3].map((f) => <option key={f} value={f}>×{f}</option>)}
-        </select>
+        <span className="select ink">
+          <select value={factor} onChange={(e) => setFactor(Number(e.target.value))}>
+            {[0.5, 1, 2, 3].map((f) => <option key={f} value={f}>×{f}</option>)}
+          </select>
+        </span>
         <span className="note">(לבדיקה שהכמויות מוכפלות נכון)</span>
       </label>
       <div className="table-preview" ref={tableRef} dangerouslySetInnerHTML={{ __html: html }} />
@@ -225,10 +227,12 @@ function Advanced({ text, onText }: { text: string; onText: (t: string) => void 
           {result.variants.length > 0 && (
             <label className="row">
               גרסה:
-              <select value={shown} onChange={(e) => setShown(e.target.value)}>
-                <option value="">{result.baseName || BASE_NAME}</option>
-                {result.variants.map((v) => <option key={v.name} value={v.name}>{v.name}</option>)}
-              </select>
+              <span className="select ink">
+                <select value={shown} onChange={(e) => setShown(e.target.value)}>
+                  <option value="">{result.baseName || BASE_NAME}</option>
+                  {result.variants.map((v) => <option key={v.name} value={v.name}>{v.name}</option>)}
+                </select>
+              </span>
             </label>
           )}
           {result.tags.length > 0 && <p className="note">תגיות: {result.tags.join(', ')}</p>}

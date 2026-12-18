@@ -89,4 +89,8 @@ const imageUrl = new URL(base + ogImage, site).href;
   .ink { position: relative; }
   .ink::after { content: ''; position: absolute; inset: 0; z-index: 2; border: var(--ink-width, 3px) solid var(--ink); filter: url(#wobble); pointer-events: none; }
   button.ink { border: 0; border-radius: 0; background: #fff; color: var(--ink); --ink-width: 2.5px; }
+  /* A dropdown gets its ink frame from a wrapper (<span class="select ink">): a select can't draw ::after */
+  .select.ink { display: inline-flex; vertical-align: middle; background: #fff; --ink-width: 2.5px; }
+  .select.ink select { font: inherit; color: var(--ink); border: 0; border-radius: 0; margin: 0; padding: .4rem .7rem; padding-inline-end: 1.9rem;
+    appearance: none; -webkit-appearance: none; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231c1917' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat left .6rem center / .75rem; cursor: pointer; }
 </style>

@@ -20,27 +20,34 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   <slot name="hero" />
   <p class="tools">
     <button type="button" id="cook" class="ink no-print" aria-pressed="false">מצב בישול</button>
-    {(variants.length > 0 || !steps) && (
-      <label class="variant-pick no-print" hidden={!variants.length}>
-        גרסה:
-        <select id="variant" autocomplete="off">
-          <option value="">{baseName || BASE_NAME}</option>
-          {variants.map((v) => <option value={v.name}>{v.name}</option>)}
-        </select>
-      </label>
-    )}
+    <span class="pair no-print">
+    <span class="select ink factor no-print">
+      <select id="factor" autocomplete="off" aria-label="הכפלת כמויות">
+        <option value="1" selected hidden>הכפלה</option>
+        {[0.5, 1, 2, 3, 4, 5].map((n) => <option value={n}>×{n}</option>)}
+      </select>
+    </span>
     <button type="button" class="icon ink heart no-print" id="fav" data-recipe={id} aria-pressed="false" aria-label="הוספה למועדפים" title="הוספה למועדפים">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.7 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.9 1.2-1.8 2.8-2.9 4.8-2.9 3.6 0 5.5 3.5 4.4 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/></svg>
     </button>
-    <select id="factor" class="no-print" autocomplete="off" aria-label="הכפלת כמויות">
-      <option value="1" selected hidden>הכפלה</option>
-      {[0.5, 1, 2, 3, 4, 5].map((n) => <option value={n}>×{n}</option>)}
-    </select>
+    </span>
   </p>
+  <!-- Under the tools: the variant picker on the right, the table's scroll arrows on the left (each when needed) -->
   <div class="hint no-print" hidden>
-    <span>אפשר לגלול את הטבלה לצדדים</span>
-    <button type="button" class="arrow ink" id="back" aria-label="לשלבים הקודמים" title="לשלבים הקודמים">→</button>
-    <button type="button" class="arrow ink" id="fwd" aria-label="לשלבים הבאים" title="לשלבים הבאים">←</button>
+      {(variants.length > 0 || !steps) && (
+        <label class="variant-pick no-print" hidden={!variants.length}>
+          <span class="select ink">
+            <select id="variant" autocomplete="off" aria-label="גרסה">
+              <option value="">{baseName || BASE_NAME}</option>
+              {variants.map((v) => <option value={v.name}>{v.name}</option>)}
+            </select>
+          </span>
+        </label>
+      )}
+    <span class="arrows">
+      <button type="button" class="arrow ink" id="back" aria-label="לשלבים הקודמים" title="לשלבים הקודמים">→</button>
+      <button type="button" class="arrow ink" id="fwd" aria-label="לשלבים הבאים" title="לשלבים הבאים">←</button>
+    </span>
   </div>
   {steps ? <RecipeTable steps={steps} /> : <div id="table-slot"></div>}
   {data && <script type="application/json" id="recipe-data" set:html={data} />}
@@ -79,15 +86,19 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   .hero { width: 100%; max-width: 36rem; margin-inline: auto; }
   .hero img { display: block; width: 100%; height: auto; aspect-ratio: 32 / 21; object-fit: cover; }
   .tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
-  .tools select { margin-inline-start: auto; } /* quantity on the left, with the heart */
-  .tools .variant-pick { display: flex; align-items: center; gap: .4rem; }
-  .tools .variant-pick[hidden] { display: none; }
-  .tools .variant-pick select { margin-inline-start: 0; }
-  .tools .heart { margin-inline-start: auto; width: 2.5rem; height: 2.5rem; }
-  .tools .heart + select { margin-inline-start: 0; }
-  .hint { display: flex; align-items: center; gap: .5rem; font-size: .85rem; color: #7a6a5c; margin-bottom: .5rem; }
-  .hint[hidden] { display: none; }
-  .hint span { margin-inline-end: auto; }
+  /* The heart and the quantity stay together on the left, and wrap as one */
+  .tools .pair { display: flex; gap: .75rem; align-items: center; margin-inline-start: auto; }
+  .tools .heart { width: 2.5rem; height: 2.5rem; }
+  /* One height for everything in the row */
+  .tools #cook, .tools .select { box-sizing: border-box; height: 2.5rem; }
+  .tools #cook { padding-block: 0; }
+  .tools #cook, .variant-pick .select { min-width: 7rem; } /* the same width, at least */
+  .hint { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+  .hint[hidden], .hint [hidden] { display: none; }
+  .variant-pick { display: flex; }
+  .variant-pick .select { box-sizing: border-box; height: 2.5rem; }
+  .variant-pick select { flex: 1; }
+  .hint .arrows { display: flex; gap: .5rem; margin-inline-start: auto; }
   .hint .arrow { font: 700 1.2rem/1 system-ui, sans-serif; width: 2.5rem; height: 2rem; cursor: pointer; }
   #bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; margin-top: .75rem; background: #6b2f14; color: #fff; }
   #bar[hidden] { display: none; }
@@ -132,7 +143,6 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   .tags a { font-size: .85rem; padding: .15rem .75rem; border-radius: 999px; background: #f3e6d0; color: #6b2f14; text-decoration: none; }
   .tools button[aria-pressed='true'] { background: #6b2f14; color: #fff; }
   .tools button.heart[aria-pressed='true'] { background: #fff; }
-  select { font: inherit; padding: .25rem .5rem; border: 2.5px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); }
   button { font: inherit; padding: .5rem 1.25rem; cursor: pointer; }
   .actions { display: flex; gap: .5rem; }
   .share-note { font-size: .9rem; color: var(--ink); margin-inline-start: .25rem; }

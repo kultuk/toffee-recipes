@@ -13,7 +13,7 @@ Static recipe site (Astro), Hebrew and right-to-left. The owner's recipes are YA
 - `src/data/recipes/*.yaml`: one recipe per file (`title`, `added` date, `order`, `steps[]` with `do` and optional `add`). The main page lists newest `added` first (`order` breaks ties) and shows the date on each card.
 - `src/lib/table.ts` (`tableHtml`, drawn by `src/components/RecipeTable.astro` and by user recipe pages; styles in `src/styles/table.css`): tabular layout. One instruction per column; each step cell spans
   every ingredient added so far (steps before any ingredient get a row of their own, labelled "לפני שמתחילים", above the first ingredient; the other steps start at the first ingredient, under a blank cell), with one light-bordered empty cell
-  per remaining row below. With a mouse the table drags sideways and shows a scrollbar that is always visible; when it is wider than the screen, arrow buttons above it (`#back`, `#fwd` in the recipe page) scroll it, which also covers Firefox, where the scrollbar can stay hidden.
+  per remaining row below. With a mouse the table drags sideways and shows a scrollbar that is always visible; when it is wider than the screen, arrow buttons above it (`#back`, `#fwd` in the recipe page's `.hint` row, on the left; the variant picker is on its right) scroll it, which also covers Firefox, where the scrollbar can stay hidden.
 - `astro.config.mjs`: `site` and `base` come from `GITHUB_REPOSITORY`. Prefix internal links with `import.meta.env.BASE_URL`.
 - `.github/workflows/deploy.yml`: deploys to GitHub Pages on push to `main`.
 
@@ -24,7 +24,7 @@ see `src/lib/scale.ts`. The page dropdown offers 0.5, 1, 2, 3, 4, 5.
 
 ## Variants
 A recipe may have variants (`src/lib/variants.ts`): "טבעוני", or "פשטידת בצל" from "פשטידת חצילים". The recipe page's
-"גרסה" picker (`#variant`, one at a time, kept in `?v=`) draws the table again from `#recipe-data`; cooking mode, the shared link
+"גרסה" picker (`#variant`, unlabelled, in the row above the table, one at a time, kept in `?v=`) draws the table again from `#recipe-data`; cooking mode, the shared link
 and print follow it. Stored one entry per step with only what changes (`do`, `swap` by ingredient index or null to
 remove, `extra`), in the YAML files and pastes as a `variants:` block after the steps (`name`, `title?`, `replace`,
 `remove`, `add`, keyed by a line's text, or `"<step instruction or number> / <text>"` for one step; `base:` names the
@@ -69,6 +69,7 @@ declared in `src/styles/fonts.css`). It has Hebrew, digits and punctuation only;
 ## Ink borders
 Frames look like comic panels: add class `ink` (`src/layouts/Base.astro`). Its `::after` draws a thick black
 border bent by the SVG filter `#wobble` (feTurbulence + feDisplacementMap), so content inside is not distorted.
+Dropdowns can't draw `::after`, so wrap each `<select>` in `<span class="select ink">` (styles in `Base.astro`).
 The recipe table's frame is on `.frame`, outside the horizontal scroller, so it stays put when the table scrolls.
 
 ## Logo

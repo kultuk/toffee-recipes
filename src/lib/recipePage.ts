@@ -162,13 +162,15 @@ export function initRecipePage(data?: PageData) {
   });
 
   const scroller = $('.scroll');
-  const hint = $('.hint');
+  const hint = $('.hint'), arrows = $('.hint .arrows');
   // Buttons that scroll the table, for mice and browsers that hide the scrollbar.
   // The table is right to left: later steps are at negative scrollLeft.
   const back = $<HTMLButtonElement>('#back'), fwd = $<HTMLButtonElement>('#fwd');
   const checkWidth = () => {
     const max = scroller.scrollWidth - scroller.clientWidth;
-    hint.hidden = max <= 0;
+    const picker = document.querySelector<HTMLElement>('.variant-pick');
+    arrows.hidden = max <= 0;
+    hint.hidden = max <= 0 && (!picker || picker.hidden);
     back.disabled = Math.abs(scroller.scrollLeft) < 2;
     fwd.disabled = Math.abs(scroller.scrollLeft) > max - 2;
   };
