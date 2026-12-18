@@ -22,6 +22,9 @@
 /* No vertical line between two empty cells; keep the edge next to a step */
 .recipe-table .empty.open { border-left: 0; }
 .recipe-table .step { background: #f7efe2; font-weight: 700; }
+/* The row of steps before any ingredient: a quiet label, and blank cells above the other steps */
+.recipe-table .ing.before-start { color: #9a8a7a; font-style: italic; font-size: .85rem; }
+.recipe-table td.before { border-top: 0; border-left: 0; }
 .recipe-table .ing { position: sticky; right: 0; background: #fff; text-align: right; font-weight: 400; min-width: 8rem; max-width: 10rem; z-index: 1; }
 .recipe-table thead th { font-weight: 700; }
 .cooking .recipe-table .step { cursor: pointer; }

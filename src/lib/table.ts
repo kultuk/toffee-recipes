@@ -13,20 +13,27 @@ export const tableHtml = (steps: Step[]) => `<div class="frame ink"><div class="
 // The table alone, to draw again inside the frame (another variant of the recipe)
 export function tableInner(steps: Step[]): string {
   const ingredients = steps.flatMap((s) => s.add);
-  const total = ingredients.length;
   let count = 0;
-  // A step before any ingredient ("לחמם תנור") still gets the first row, or it would not show
   const added = steps.map((s) => (count += s.add.length));
-  const spans = added.map((n) => Math.max(1, n));
+  // Steps before any ingredient ("לחמם תנור") get a row of their own, "לפני שמתחילים", above the
+  // first ingredient; the other steps start at the first ingredient, with a blank cell above them
+  const lead = added[0] === 0 ? 1 : 0;
+  const total = lead + ingredients.length;
+  const early = added.map((n) => lead === 1 && n === 0);
+  const start = early.map((e) => (e ? 0 : lead));
+  const end = added.map((n, i) => (early[i] ? 1 : lead + n)); // the row below the step's cell
   const head = `<tr><th class="ing">מצרכים</th>${steps.map((_, i) => `<th data-head="${i}">שלב ${i + 1}</th>`).join('')}</tr>`;
-  const rows = ingredients.map((name, row) => {
+  const rows = Array.from({ length: total }, (_, row) => {
     const cells = steps.map((s, i) => {
-      let html = '';
-      if (row === 0) html += `<td class="step" rowspan="${spans[i]}" data-step="${i}"${data(s.do)}>${esc(scale(s.do, 1))}</td>`;
-      if (row >= spans[i]) html += `<td class="empty${row >= (spans[i + 1] ?? total) ? ' open' : ''}"></td>`;
-      return html;
+      if (row < start[i]) return '<td class="before"></td>';
+      if (row === start[i]) return `<td class="step" rowspan="${end[i] - start[i]}" data-step="${i}"${data(s.do)}>${esc(scale(s.do, 1))}</td>`;
+      if (row >= end[i]) return `<td class="empty${row >= (end[i + 1] ?? total) ? ' open' : ''}"></td>`;
+      return '';
     });
-    const from = added.findIndex((n) => row < n);
+    if (row < lead) return `<tr><th class="ing before-start" scope="row">לפני שמתחילים</th>${cells.join('')}</tr>`;
+    const k = row - lead;
+    const name = ingredients[k];
+    const from = added.findIndex((n) => k < n);
     return `<tr><th class="ing" scope="row"${data(name)} data-from="${from}">${esc(scale(name, 1))}</th>${cells.join('')}</tr>`;
   });
   return `<table class="recipe-table"><thead>${head}</thead><tbody>${rows.join('')}</tbody></table>`;
